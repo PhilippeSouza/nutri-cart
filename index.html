@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0f19">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NutriCart">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="manifest" href="manifest.json">
+  <title>NutriCart - Dieta & Compras</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- CONTAINER PRINCIPAL MOLDURA MOBILE APP -->
+  <div class="mobile-app-shell">
+
+  <!-- TOPO / CABEÇALHO -->
+  <header class="header-top">
+    <div class="logo-area">
+      <span class="logo-icon">🥗</span>
+      <span class="logo-title">NutriCart</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-icon" id="btn-open-new-food" title="Cadastrar Novo Alimento">➕</button>
+      <button class="btn-icon" id="btn-open-backup" title="Backup e Dados (JSON)">💾</button>
+    </div>
+  </header>
+
+  <!-- DASHBOARD COMPACTO FIXO NO TOPO (METAS DIÁRIAS) -->
+  <section class="dashboard-container">
+    <div class="dashboard-card">
+      <div class="dashboard-header">
+        <span class="dashboard-title">
+          <span>🎯</span> Metas de Hoje
+        </span>
+        <button class="btn-text-edit" id="btn-open-goals-modal">⚙️ Editar Metas</button>
+      </div>
+
+      <div class="metrics-grid">
+        <!-- Meta Calórica -->
+        <div class="metric-item">
+          <div class="metric-top">
+            <span class="metric-label">Calorias</span>
+            <div class="metric-values">
+              <span class="metric-consumed" id="kcal-consumed">0</span>
+              <span class="metric-target">/ <span id="kcal-goal-display">1850</span> kcal</span>
+            </div>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill fill-kcal" id="kcal-progress-bar"></div>
+          </div>
+          <div class="metric-footer">
+            <span class="text-dim">Restam:</span>
+            <span class="metric-remaining text-kcal" id="kcal-remaining">1850 kcal</span>
+          </div>
+        </div>
+
+        <!-- Meta de Proteína -->
+        <div class="metric-item">
+          <div class="metric-top">
+            <span class="metric-label">Proteínas</span>
+            <div class="metric-values">
+              <span class="metric-consumed" id="prot-consumed">0.0</span>
+              <span class="metric-target">/ <span id="prot-goal-display">145</span> g</span>
+            </div>
+          </div>
+          <div class="progress-bar-bg">
+            <div class="progress-bar-fill fill-prot" id="prot-progress-bar"></div>
+          </div>
+          <div class="metric-footer">
+            <span class="text-dim">Restam:</span>
+            <span class="metric-remaining text-prot" id="prot-remaining">145.0 g</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTEÚDO PRINCIPAL DAS 4 ABAS -->
+  <main class="main-content">
+
+    <!-- ABA 1: DIÁRIO & BALANÇA -->
+    <section class="tab-pane active" id="tab-diario">
+
+      <!-- BARRA DE NAVEGAÇÃO DE DATA -->
+      <div class="date-nav-bar">
+        <button class="date-nav-btn" id="btn-prev-day" title="Dia Anterior">◀</button>
+        <button class="date-display-btn" id="btn-today">
+          <span>📅</span> <span id="current-date-label">Hoje</span>
+        </button>
+        <button class="date-nav-btn" id="btn-next-day" title="Próximo Dia">▶</button>
+      </div>
+
+      <!-- Calculadora com Balança de Cozinha -->
+      <div class="section-card scale-card">
+        <div class="section-card-title">
+          <span>⚖️ Pesar e Registrar Alimento</span>
+          <button class="btn-secondary" id="btn-add-food-shortcut" style="padding: 4px 8px; font-size: 0.75rem;">+ Novo Alimento</button>
+        </div>
+
+        <!-- Seleção da Refeição (4 refeições) -->
+        <div class="form-group">
+          <label class="form-label">Escolha a Refeição:</label>
+          <div class="meal-selector-grid">
+            <button type="button" class="meal-pill-btn active" data-meal="cafe">
+              <span>☕</span> Café da Manhã
+            </button>
+            <button type="button" class="meal-pill-btn" data-meal="almoco">
+              <span>🍱</span> Almoço (Marmita)
+            </button>
+            <button type="button" class="meal-pill-btn" data-meal="lanche">
+              <span>🥪</span> Lanche da Tarde
+            </button>
+            <button type="button" class="meal-pill-btn" data-meal="jantar">
+              <span>🍽️</span> Jantar
+            </button>
+          </div>
+        </div>
+
+        <!-- Busca rápida de alimento + Dropdown -->
+        <div class="form-group">
+          <label class="form-label" for="food-search-input">Alimento Aprovado:</label>
+          <div class="search-input-wrapper">
+            <span class="search-input-icon">🔍</span>
+            <input type="text" id="food-search-input" class="form-input" placeholder="Buscar por nome (ex: frango, arroz, ovo, banana)...">
+          </div>
+          <select id="food-select" class="form-select">
+            <!-- Opções populadas dinamicamente via JS -->
+          </select>
+        </div>
+
+        <div class="scale-row">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="food-quantity" id="food-quantity-label">Peso na balança (gramas):</label>
+            <input type="number" id="food-quantity" class="form-input" placeholder="Ex: 150" min="0" step="any">
+          </div>
+          <div class="unit-tag" id="food-unit-tag">g</div>
+        </div>
+
+        <!-- Chips de Toque Rápido para Balança de Cozinha -->
+        <div class="scale-quick-chips" id="scale-chips-row">
+          <button type="button" class="chip-btn" onclick="addQuickWeight(50)">+50g</button>
+          <button type="button" class="chip-btn" onclick="addQuickWeight(100)">+100g</button>
+          <button type="button" class="chip-btn" onclick="addQuickWeight(150)">+150g</button>
+          <button type="button" class="chip-btn" onclick="addQuickWeight(180)">+180g</button>
+          <button type="button" class="chip-btn" onclick="addQuickWeight(200)">+200g</button>
+          <button type="button" class="chip-btn" onclick="clearQuickWeight()" style="color: var(--accent-danger);">✕</button>
+        </div>
+
+        <!-- Preview em tempo real da pesagem -->
+        <div class="preview-badge-row">
+          <div class="preview-item">
+            <div class="preview-item-val text-kcal" id="preview-kcal">0 kcal</div>
+            <div class="preview-item-sub">Calorias</div>
+          </div>
+          <div class="preview-item" style="border-left: 1px solid var(--border-color); height: 30px;"></div>
+          <div class="preview-item">
+            <div class="preview-item-val text-prot" id="preview-prot">0.0 g</div>
+            <div class="preview-item-sub">Proteína</div>
+          </div>
+        </div>
+
+        <!-- Opção Especial: Ciclo Jantar + Marmita de Amanhã -->
+        <label class="marmita-toggle-box" id="box-marmita-toggle">
+          <input type="checkbox" id="check-duplicate-marmita" class="marmita-checkbox">
+          <div class="marmita-text">
+            <div class="marmita-text-title">
+              <span>🍱</span> Duplicar para Marmita do Almoço de Amanhã
+            </div>
+            <div class="marmita-text-desc">
+              Lança no Jantar de hoje e já agenda a porção idêntica no Almoço de amanhã (sem alterar seu estoque da despensa).
+            </div>
+          </div>
+        </label>
+
+        <button class="btn-primary" id="btn-add-to-daily-log">
+          <span>➕</span> Registrar na Balança
+        </button>
+      </div>
+
+      <!-- Histórico de Consumo do Dia (Dividido pelas 4 Refeições) -->
+      <div class="section-card">
+        <div class="section-card-title">
+          <span>📋 Consumo do Dia por Refeição</span>
+          <button class="btn-danger-outline" id="btn-reset-day">🔄 Resetar Dia</button>
+        </div>
+
+        <!-- Containers das 4 Refeições -->
+        <div id="meals-container">
+          <!-- Gerado dinamicamente com subtotais e itens -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 2: DESPENSA & ESTOQUE -->
+    <section class="tab-pane" id="tab-despensa">
+      <div class="section-card">
+        <div class="section-card-title">
+          <span>📦 Despensa & Estoque (Manual)</span>
+          <span id="pantry-summary-badge" style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">
+            Carregando estoque...
+          </span>
+        </div>
+
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 12px;">
+          Controle 100% manual do que você tem em casa. Toque em <strong>Tenho</strong>, <strong>Acabando</strong> ou <strong>Acabou</strong> para enviar automaticamente para a Lista de Compras!
+        </p>
+
+        <!-- Barra de Busca na Despensa -->
+        <div class="search-input-wrapper">
+          <span class="search-input-icon">🔍</span>
+          <input type="text" id="pantry-search-input" class="form-input" placeholder="Filtrar item na despensa...">
+        </div>
+
+        <!-- Lista de Itens da Despensa -->
+        <div class="pantry-grid" id="pantry-items-list">
+          <!-- Gerado dinamicamente -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: LISTA DE COMPRAS -->
+    <section class="tab-pane" id="tab-compras">
+      <div class="section-card" style="margin-bottom: 80px;">
+        <div class="section-card-title">
+          <span>🛒 Lista de Compras Inteligente</span>
+          <span id="shopping-summary-badge" style="font-size: 0.8rem; font-weight: normal; color: var(--text-muted);">
+            0 itens
+          </span>
+        </div>
+
+        <!-- Adição Rápida de Item Avulso (Limpeza, temperos, etc.) -->
+        <div class="shopping-add-box">
+          <label class="form-label">Adicionar Item Avulso (Limpeza, Temperos, Extras):</label>
+          <div class="shopping-add-grid">
+            <input type="text" id="manual-item-name" class="form-input" placeholder="Ex: Azeite extravirgem, Detergente, etc.">
+            <input type="text" id="manual-item-qty" class="form-input" placeholder="Ex: 1 un, 500ml">
+            <button class="btn-primary" id="btn-add-manual-item" style="padding: 10px 14px;">
+              <span>➕</span> Adicionar
+            </button>
+          </div>
+        </div>
+
+        <!-- Lista de Compras (Automática + Manual) -->
+        <div class="shopping-list" id="shopping-items-list">
+          <!-- Populado dinamicamente -->
+        </div>
+      </div>
+
+      <!-- Barra Fixa do Modo Supermercado -->
+      <div class="shopping-footer-bar" id="shopping-footer-bar">
+        <button class="btn-finalize-purchase" id="btn-finalize-purchase">
+          <span>🛒</span> Finalizar Compra e Repor Estoque (<span id="checked-items-count">0</span>)
+        </button>
+        <button class="btn-secondary" id="btn-uncheck-all" title="Desmarcar todos" style="padding: 12px;">
+          🔄
+        </button>
+      </div>
+    </section>
+
+    <!-- ABA 4: RECEITAS & MARMITA -->
+    <section class="tab-pane" id="tab-receitas">
+      <div class="section-card">
+        <div class="section-card-title">
+          <span>🍳 Minhas Receitas Práticas & Marmita</span>
+          <button class="btn-primary" id="btn-open-new-recipe-modal" style="width: auto; padding: 6px 12px; font-size: 0.8rem;">
+            <span>➕</span> Criar Nova Receita
+          </button>
+        </div>
+
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 14px;">
+          Guia prático de preparo. Lance refeições no diário com 1 clique para somar calorias e proteínas, ou agende marmitas para o dia seguinte sem alterar sua despensa manual!
+        </p>
+
+        <!-- Filtros de Categoria de Receita -->
+        <div style="display: flex; gap: 8px; margin-bottom: 16px; overflow-x: auto; padding-bottom: 4px;">
+          <button class="meal-pill-btn active" id="btn-recipe-filter-all" data-recipe-filter="all">Todas as Receitas</button>
+          <button class="meal-pill-btn" id="btn-recipe-filter-snack" data-recipe-filter="snack">☕ Cafés & Lanches</button>
+          <button class="meal-pill-btn" id="btn-recipe-filter-main" data-recipe-filter="main">🍛 Pratos Principais</button>
+        </div>
+
+        <!-- Lista de Cards de Receitas -->
+        <div class="recipes-grid" id="recipes-container">
+          <!-- Populado dinamicamente -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BARRA INFERIOR FIXA DE NAVEGAÇÃO MOBILE (ESTILO APP NATIVO) -->
+  <nav class="bottom-nav" id="main-navigation">
+    <button class="nav-tab-btn active" data-tab="tab-diario">
+      <span class="nav-tab-icon">⚖️</span>
+      <span class="nav-tab-label">Diário</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="tab-despensa">
+      <span class="nav-tab-icon">📦</span>
+      <span class="nav-tab-label">Despensa</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="tab-compras">
+      <span class="nav-tab-icon">🛒</span>
+      <span class="nav-tab-label">Compras</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="tab-receitas">
+      <span class="nav-tab-icon">🍳</span>
+      <span class="nav-tab-label">Receitas</span>
+    </button>
+  </nav>
+
+  </div> <!-- / .mobile-app-shell -->
+
+  <!-- MODAL: EDITAR METAS DIÁRIAS -->
+  <div class="modal-overlay" id="modal-goals">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Editar Metas Diárias</h3>
+        <button class="modal-close" data-close="modal-goals">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="input-goal-kcal">Meta Calórica Diária (kcal):</label>
+          <input type="number" id="input-goal-kcal" class="form-input" min="500" max="10000" step="50" value="1850">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="input-goal-prot">Meta de Proteína Diária (gramas):</label>
+          <input type="number" id="input-goal-prot" class="form-input" min="20" max="500" step="1" value="145">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-goals">Cancelar</button>
+        <button class="btn-primary" id="btn-save-goals" style="width: auto;">Salvar Metas</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CADASTRAR NOVO ALIMENTO PERSONALIZADO -->
+  <div class="modal-overlay" id="modal-new-food">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">🥗 Cadastrar Novo Alimento</h3>
+        <button class="modal-close" data-close="modal-new-food">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="new-food-name">Nome do Alimento:</label>
+          <input type="text" id="new-food-name" class="form-input" placeholder="Ex: Patinho moído cozido">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-food-category">Categoria:</label>
+          <select id="new-food-category" class="form-select">
+            <option value="Proteínas">Proteínas</option>
+            <option value="Carboidratos e Raízes">Carboidratos e Raízes</option>
+            <option value="Legumes, Frutas e Complementos">Legumes, Frutas e Complementos</option>
+            <option value="Outros">Outros</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-food-type">Tipo de Medida de Referência:</label>
+          <select id="new-food-type" class="form-select">
+            <option value="peso">Por 100g ou 100ml (Pesar na balança)</option>
+            <option value="unidade">Por Unidade / Fatia</option>
+          </select>
+        </div>
+
+        <div class="metrics-grid" style="margin-top: 10px;">
+          <div class="form-group">
+            <label class="form-label" for="new-food-kcal">Calorias (kcal):</label>
+            <input type="number" id="new-food-kcal" class="form-input" placeholder="Ex: 219" min="0" step="any">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="new-food-prot">Proteínas (g):</label>
+            <input type="number" id="new-food-prot" class="form-input" placeholder="Ex: 35.9" min="0" step="any">
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-new-food">Cancelar</button>
+        <button class="btn-primary" id="btn-save-new-food" style="width: auto;">Cadastrar Alimento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: BACKUP E DADOS (JSON) -->
+  <div class="modal-overlay" id="modal-backup">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">💾 Backup e Gerenciamento de Dados</h3>
+        <button class="modal-close" data-close="modal-backup">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 14px;">
+          Seus dados são salvos 100% no navegador (localStorage). Exporte o arquivo JSON para manter um backup seguro ou migrar entre dispositivos.
+        </p>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <button class="btn-secondary" id="btn-export-json" style="justify-content: center; padding: 12px;">
+            📥 Exportar Backup (.JSON)
+          </button>
+          
+          <label class="btn-secondary" style="justify-content: center; padding: 12px; cursor: pointer; text-align: center;">
+            📤 Importar Backup (.JSON)
+            <input type="file" id="file-import-json" accept=".json" style="display: none;">
+          </label>
+        </div>
+
+        <hr style="border-color: var(--border-color); margin: 16px 0;">
+
+        <div style="text-align: center;">
+          <p style="font-size: 0.8rem; color: var(--text-dim); margin-bottom: 8px;">Ações Rápidas:</p>
+          <button class="btn-danger-outline" id="btn-reset-all-data" style="width: 100%; padding: 10px;">
+            ⚠️ Resetar Tudo para os Padrões de Fábrica
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-backup">Fechar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR PESO / QUANTIDADE -->
+  <div class="modal-overlay" id="modal-edit-weight">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">✏️ Ajustar Peso / Quantidade</h3>
+        <button class="modal-close" data-close="modal-edit-weight">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-item-id">
+        <p style="font-weight: 600; margin-bottom: 10px;" id="edit-item-name">Alimento</p>
+
+        <div class="scale-row">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="edit-item-qty" id="edit-item-qty-label">Novo peso na balança:</label>
+            <input type="number" id="edit-item-qty" class="form-input" min="0" step="any">
+          </div>
+          <div class="unit-tag" id="edit-item-unit-tag">g</div>
+        </div>
+
+        <div class="preview-badge-row">
+          <div class="preview-item">
+            <div class="preview-item-val text-kcal" id="edit-preview-kcal">0 kcal</div>
+            <div class="preview-item-sub">Novas Calorias</div>
+          </div>
+          <div class="preview-item" style="border-left: 1px solid var(--border-color); height: 30px;"></div>
+          <div class="preview-item">
+            <div class="preview-item-val text-prot" id="edit-preview-prot">0.0 g</div>
+            <div class="preview-item-sub">Nova Proteína</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-edit-weight">Cancelar</button>
+        <button class="btn-primary" id="btn-save-edit-weight" style="width: auto;">Salvar Ajuste</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: EDITAR ESTOQUE DA DESPENSA -->
+  <div class="modal-overlay" id="modal-edit-pantry">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">📦 Editar Estoque do Alimento</h3>
+        <button class="modal-close" data-close="modal-edit-pantry">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="edit-pantry-food-id">
+        <p style="font-weight: 700; font-size: 1.05rem; margin-bottom: 12px;" id="edit-pantry-food-name">Alimento</p>
+
+        <div class="form-group">
+          <label class="form-label" for="edit-pantry-current-qty">Quantidade Atual em Casa:</label>
+          <div class="scale-row">
+            <input type="number" id="edit-pantry-current-qty" class="form-input" min="0" step="any">
+            <div class="unit-tag" id="edit-pantry-unit-tag1">g</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="edit-pantry-min-qty">Estoque Mínimo de Alerta (entra na Lista de Compras se atingir este valor):</label>
+          <div class="scale-row">
+            <input type="number" id="edit-pantry-min-qty" class="form-input" min="0" step="any">
+            <div class="unit-tag" id="edit-pantry-unit-tag2">g</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-edit-pantry">Cancelar</button>
+        <button class="btn-primary" id="btn-save-edit-pantry" style="width: auto;">Salvar Estoque</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CRIAR NOVA RECEITA -->
+  <div class="modal-overlay" id="modal-new-recipe">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 class="modal-title">🍳 Criar Nova Receita</h3>
+        <button class="modal-close" data-close="modal-new-recipe">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label class="form-label" for="new-recipe-name">Nome da Receita:</label>
+          <input type="text" id="new-recipe-name" class="form-input" placeholder="Ex: Crepioca com Frango e Queijo">
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-recipe-category">Categoria:</label>
+          <select id="new-recipe-category" class="form-select">
+            <option value="Café / Lanche">Café / Lanche</option>
+            <option value="Prato Principal">Prato Principal</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <label class="form-label" style="margin-bottom: 0;">Ingredientes Pesados (1 porção):</label>
+            <button type="button" class="btn-secondary" id="btn-add-recipe-ingredient-row" style="padding: 2px 8px; font-size: 0.75rem;">
+              ➕ Adicionar Linha
+            </button>
+          </div>
+          <div id="recipe-ingredients-rows-container">
+            <!-- Linhas de ingredientes geradas dinamicamente -->
+          </div>
+        </div>
+
+        <!-- Preview de Macros da Receita -->
+        <div class="preview-badge-row">
+          <div class="preview-item">
+            <div class="preview-item-val text-kcal" id="new-recipe-preview-kcal">0 kcal</div>
+            <div class="preview-item-sub">Total Calorias</div>
+          </div>
+          <div class="preview-item" style="border-left: 1px solid var(--border-color); height: 30px;"></div>
+          <div class="preview-item">
+            <div class="preview-item-val text-prot" id="new-recipe-preview-prot">0.0 g</div>
+            <div class="preview-item-sub">Total Proteína</div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="new-recipe-instructions">Passo a Passo Rápido & Dicas de Marmita:</label>
+          <textarea id="new-recipe-instructions" class="form-input" rows="3" placeholder="Como preparar rápido e como conservar na marmita..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-new-recipe">Cancelar</button>
+        <button class="btn-primary" id="btn-save-new-recipe" style="width: auto;">Salvar Receita</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CONFIRMAR LANÇAMENTO DE RECEITA -->
+  <div class="modal-overlay" id="modal-launch-recipe">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 class="modal-title">⚡ Lançar Receita no Diário</h3>
+        <button class="modal-close" data-close="modal-launch-recipe">&times;</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="launch-recipe-id">
+        <input type="hidden" id="launch-recipe-mode"> <!-- '1x' ou '2x' -->
+
+        <p style="font-size: 1.1rem; font-weight: 700; margin-bottom: 4px;" id="launch-recipe-title">Nome da Receita</p>
+        <div class="recipe-macros-badge" style="display: inline-flex; margin-bottom: 12px;">
+          <span class="text-kcal" style="font-weight: 700;" id="launch-recipe-kcal">0 kcal</span> • 
+          <span class="text-prot" style="font-weight: 700;" id="launch-recipe-prot">0.0g prot</span>
+        </div>
+
+        <div id="launch-recipe-mode-desc" style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 14px;">
+          <!-- Texto descritivo -->
+        </div>
+
+        <div class="form-group" id="launch-meal-select-group">
+          <label class="form-label" for="launch-recipe-meal-select">Lançar em qual Refeição?</label>
+          <select id="launch-recipe-meal-select" class="form-select">
+            <option value="cafe">☕ Café da Manhã</option>
+            <option value="almoco">🍱 Almoço (Marmita)</option>
+            <option value="lanche">🥪 Lanche da Tarde</option>
+            <option value="jantar">🍽️ Jantar</option>
+          </select>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-secondary" data-close="modal-launch-recipe">Cancelar</button>
+        <button class="btn-primary" id="btn-confirm-launch-recipe" style="width: auto;">Confirmar Lançamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SCRIPTS -->
+  <script src="foods.js"></script>
+  <script src="recipes-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
