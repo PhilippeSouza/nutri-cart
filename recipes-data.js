@@ -1,4 +1,4 @@
-// BANCO DE 10 RECEITAS BASE PRONTAS (CÁLCULO EXATO PARA CONSUMO INDIVIDUAL)
+// BANCO DE RECEITAS BASE PRONTAS (CÁLCULO EXATO PARA CONSUMO INDIVIDUAL)
 const INITIAL_RECIPES = [
   // --- GRUPO CAFÉ DA MANHÃ E LANCHE ---
   {
@@ -70,11 +70,28 @@ const INITIAL_RECIPES = [
       { foodId: "ovo_inteiro", quantidade: 1, pesoDesc: "45g (1 un.)" }
     ]
   },
+  {
+    id: "rec_5_pao_sobrecoxa_mucarela",
+    numero: 5,
+    nome: "Pão com Sobrecoxa Desfiada e Muçarela",
+    categoria: "Café / Lanche",
+    icone: "🥪",
+    caloriasEsperadas: 375,
+    proteinasEsperadas: 27.0,
+    modoPreparo: "Aqueça os 80g de sobrecoxa desfiada na frigideira com o molho de tomate tradicional (ou ketchup). Monte o sanduíche com as 2 fatias de pão de forma e a muçarela para derreter no recheio quente.",
+    dicaMarmita: "Toste o pão na sanduicheira ou leve a sobrecoxa aquecida em pote separado para rechear na hora e manter o pão fofinho.",
+    ingredientes: [
+      { foodId: "pao_forma", quantidade: 2, pesoDesc: "50g (2 fatias)" },
+      { foodId: "frango_grelhado", quantidade: 80, pesoDesc: "80g" },
+      { foodId: "queijo_mucarela", quantidade: 15, pesoDesc: "15g" },
+      { foodId: "molho_tomate", quantidade: 15, pesoDesc: "15g" }
+    ]
+  },
 
   // --- GRUPO ALMOÇO (MARMITA) E JANTAR ---
   {
-    id: "rec_5_frango_arroz_turbinado_abobora",
-    numero: 5,
+    id: "rec_6_frango_arroz_turbinado_abobora",
+    numero: 6,
     nome: "Frango com Arroz Turbinado e Abóbora",
     categoria: "Prato Principal",
     icone: "🍛",
@@ -91,8 +108,8 @@ const INITIAL_RECIPES = [
     ]
   },
   {
-    id: "rec_6_arroz_calabresa_frango_batata",
-    numero: 6,
+    id: "rec_7_arroz_calabresa_frango_batata",
+    numero: 7,
     nome: "Arroz com Calabresa, Frango e Batata",
     categoria: "Prato Principal",
     icone: "🍲",
@@ -108,8 +125,8 @@ const INITIAL_RECIPES = [
     ]
   },
   {
-    id: "rec_7_pernil_mandioca",
-    numero: 7,
+    id: "rec_8_pernil_mandioca",
+    numero: 8,
     nome: "Pernil Suíno Acebolado com Mandioca",
     categoria: "Prato Principal",
     icone: "🥩",
@@ -124,8 +141,8 @@ const INITIAL_RECIPES = [
     ]
   },
   {
-    id: "rec_8_moela_molho_arroz_abobora",
-    numero: 8,
+    id: "rec_9_moela_molho_arroz_abobora",
+    numero: 9,
     nome: "Moela ao Molho com Arroz e Abóbora",
     categoria: "Prato Principal",
     icone: "🥘",
@@ -141,8 +158,8 @@ const INITIAL_RECIPES = [
     ]
   },
   {
-    id: "rec_9_figado_arroz_batata_doce",
-    numero: 9,
+    id: "rec_10_figado_arroz_batata_doce",
+    numero: 10,
     nome: "Fígado Acebolado com Arroz e Batata-Doce",
     categoria: "Prato Principal",
     icone: "🥩",
@@ -157,8 +174,8 @@ const INITIAL_RECIPES = [
     ]
   },
   {
-    id: "rec_10_macarrao_proteico",
-    numero: 10,
+    id: "rec_11_macarrao_proteico",
+    numero: 11,
     nome: "Macarrão Proteico com Frango/Pernil",
     categoria: "Prato Principal",
     icone: "🍝",
