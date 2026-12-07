@@ -23,7 +23,12 @@ const DEFAULT_STATE = {
   manualShoppingItems: [], // { id, name, qtyStr, checked }
   shoppingChecked: {}, // { [itemId]: boolean }
   shoppingCustomBuyQty: {}, // { [foodId]: number }
-  recipes: typeof INITIAL_RECIPES !== "undefined" ? [...INITIAL_RECIPES] : []
+  recipes: typeof INITIAL_RECIPES !== "undefined" ? [...INITIAL_RECIPES] : [],
+  workoutProgress: {
+    selectedWorkout: "A",
+    completedSets: {}, // { [exerciseId]: [bool, bool, bool] }
+    weights: {} // { [exerciseId]: string }
+  }
 };
 
 let appState = null;
@@ -146,7 +151,12 @@ function loadState() {
         manualShoppingItems: Array.isArray(parsed.manualShoppingItems) ? parsed.manualShoppingItems : [],
         shoppingChecked: parsed.shoppingChecked || {},
         shoppingCustomBuyQty: parsed.shoppingCustomBuyQty || {},
-        recipes: Array.isArray(parsed.recipes) && parsed.recipes.length > 0 ? parsed.recipes : [...INITIAL_RECIPES]
+        recipes: Array.isArray(parsed.recipes) && parsed.recipes.length > 0 ? parsed.recipes : [...INITIAL_RECIPES],
+        workoutProgress: {
+          selectedWorkout: parsed.workoutProgress?.selectedWorkout || "A",
+          completedSets: parsed.workoutProgress?.completedSets || {},
+          weights: parsed.workoutProgress?.weights || {}
+        }
       };
     } else {
       appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
@@ -1531,6 +1541,391 @@ window.deleteCustomRecipe = function(recipeId) {
 };
 
 // ==========================================================================
+// ABA 5: TREINOS (FICHA DE TREINO, SÉRIES, CARGAS, VÍDEOS & TIMER)
+// ==========================================================================
+
+let restTimerInterval = null;
+let restTimerRemaining = 0;
+let restTimerRunning = false;
+const openVideoState = {}; // { [exerciseId]: { open: boolean, useBackup: boolean } }
+
+function ensureWorkoutState() {
+  if (!appState.workoutProgress || typeof appState.workoutProgress !== "object") {
+    appState.workoutProgress = {
+      selectedWorkout: "A",
+      completedSets: {},
+      weights: {}
+    };
+  }
+  if (!appState.workoutProgress.selectedWorkout) {
+    appState.workoutProgress.selectedWorkout = "A";
+  }
+  if (!appState.workoutProgress.completedSets) {
+    appState.workoutProgress.completedSets = {};
+  }
+  if (!appState.workoutProgress.weights) {
+    appState.workoutProgress.weights = {};
+  }
+}
+
+function getWorkoutsList() {
+  return typeof INITIAL_WORKOUTS !== "undefined" ? INITIAL_WORKOUTS : [];
+}
+
+function getCurrentWorkout() {
+  ensureWorkoutState();
+  const list = getWorkoutsList();
+  return list.find(w => w.id === appState.workoutProgress.selectedWorkout) || list[0] || null;
+}
+
+function getExerciseSetsState(exercise) {
+  ensureWorkoutState();
+  const numSets = exercise.series || 3;
+  let sets = appState.workoutProgress.completedSets[exercise.id];
+  if (!Array.isArray(sets) || sets.length !== numSets) {
+    sets = Array(numSets).fill(false);
+    appState.workoutProgress.completedSets[exercise.id] = sets;
+  }
+  return sets;
+}
+
+function selectWorkout(workoutId) {
+  ensureWorkoutState();
+  appState.workoutProgress.selectedWorkout = workoutId;
+  if (navigator.vibrate) navigator.vibrate(10);
+  saveState();
+  renderWorkout();
+}
+
+function updateWorkoutProgressUI(workout) {
+  if (!workout) return;
+
+  let totalSets = 0;
+  let doneSets = 0;
+
+  workout.exercicios.forEach(ex => {
+    const sets = getExerciseSetsState(ex);
+    totalSets += sets.length;
+    doneSets += sets.filter(Boolean).length;
+  });
+
+  const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
+
+  const titleEl = document.getElementById("workout-progress-title");
+  const textEl = document.getElementById("workout-progress-text");
+  const barEl = document.getElementById("workout-progress-bar");
+
+  if (titleEl) titleEl.textContent = `${workout.titulo} — ${workout.grupo} (${workout.dias})`;
+  if (textEl) textEl.textContent = `${doneSets} / ${totalSets} séries (${pct}%)`;
+  if (barEl) barEl.style.width = `${pct}%`;
+}
+
+function renderWorkout() {
+  const container = document.getElementById("workout-exercises-container");
+  if (!container) return;
+
+  const workout = getCurrentWorkout();
+  if (!workout) return;
+
+  // Atualiza botões de seleção (Treino A, B, C, D)
+  document.querySelectorAll(".workout-pill-btn[data-workout]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-workout") === workout.id);
+  });
+
+  updateWorkoutProgressUI(workout);
+
+  container.innerHTML = workout.exercicios.map(ex => {
+    const sets = getExerciseSetsState(ex);
+    const allDone = sets.every(Boolean);
+    const savedWeight = appState.workoutProgress.weights[ex.id] || "";
+    const vidState = openVideoState[ex.id] || { open: false, useBackup: false };
+    const activeVideoId = (vidState.useBackup && ex.backupVideoId) ? ex.backupVideoId : ex.videoId;
+
+    const setsHtml = sets.map((isChecked, idx) => `
+      <label class="set-check-label ${isChecked ? "checked" : ""}" id="label-set-${ex.id}-${idx}">
+        <input type="checkbox" ${isChecked ? "checked" : ""}
+               onchange="toggleWorkoutSet('${ex.id}', ${idx}, this.checked)">
+        <span>S${idx + 1}</span>
+      </label>
+    `).join("");
+
+    return `
+      <div class="exercise-card ${allDone ? "exercise-done" : ""}" id="exercise-card-${ex.id}">
+        <div class="exercise-header">
+          <div>
+            <div class="exercise-title">
+              <span class="exercise-num">${ex.numero}.</span>${escapeHtml(ex.nome)}
+            </div>
+            <div class="exercise-meta-badges">
+              <span class="exercise-reps-badge">${escapeHtml(ex.reps)}</span>
+              <span class="exercise-done-badge" id="done-badge-${ex.id}" style="display: ${allDone ? "inline-block" : "none"};">✓ Concluído</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="exercise-tip">
+          💡 <strong>Dica:</strong> ${escapeHtml(ex.dica)}
+        </div>
+
+        <div class="exercise-controls-row">
+          <div class="sets-group">
+            ${setsHtml}
+          </div>
+          <div class="weight-input-group">
+            <label class="weight-input-label" for="weight-${ex.id}">Carga:</label>
+            <input type="number" id="weight-${ex.id}" class="workout-weight-input"
+                   inputmode="decimal" min="0" step="any" placeholder="0"
+                   value="${escapeHtml(String(savedWeight))}"
+                   oninput="updateWorkoutWeight('${ex.id}', this.value)">
+            <span class="weight-input-label">kg</span>
+          </div>
+        </div>
+
+        <div class="exercise-video-actions">
+          <button type="button" class="btn-watch-video ${vidState.open ? "open" : ""}" id="btn-video-${ex.id}"
+                  onclick="toggleExerciseVideo('${ex.id}')">
+            <span>${vidState.open ? "🔽" : "▶️"}</span>
+            <span>${vidState.open ? "Ocultar Execução" : "Ver Execução"}</span>
+          </button>
+        </div>
+
+        <div class="video-player-container ${vidState.open ? "open" : ""}" id="video-box-${ex.id}">
+          ${vidState.open ? buildExerciseVideoInnerHtml(ex, activeVideoId, vidState.useBackup) : ""}
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function buildExerciseVideoInnerHtml(ex, videoId, isBackup) {
+  const embedUrl = `https://www.youtube.com/embed/${videoId}?rel=0`;
+  const watchUrl = `https://www.youtube.com/watch?v=${videoId}`;
+
+  return `
+    <div class="video-aspect-box">
+      <iframe
+        src="${embedUrl}"
+        title="Execução: ${escapeHtml(ex.nome)}"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowfullscreen
+        loading="lazy">
+      </iframe>
+    </div>
+    <div class="video-links-row">
+      <a class="link-open-youtube" href="${watchUrl}" target="_blank" rel="noopener noreferrer">
+        <span>📺</span> Abrir no YouTube ↗
+      </a>
+      ${ex.backupVideoId ? `
+        <button type="button" class="btn-backup-video" onclick="switchExerciseVideo('${ex.id}')">
+          ${isBackup ? "↩️ Vídeo Principal" : "🔁 Vídeo Backup"}
+        </button>
+      ` : ""}
+    </div>
+  `;
+}
+
+function findExerciseById(exerciseId) {
+  const list = getWorkoutsList();
+  for (const w of list) {
+    const found = w.exercicios.find(ex => ex.id === exerciseId);
+    if (found) return found;
+  }
+  return null;
+}
+
+window.toggleWorkoutSet = function(exerciseId, setIdx, checked) {
+  const ex = findExerciseById(exerciseId);
+  if (!ex) return;
+
+  const sets = getExerciseSetsState(ex);
+  sets[setIdx] = !!checked;
+  saveState();
+
+  if (navigator.vibrate) navigator.vibrate(12);
+
+  // Atualiza UI sem recarregar o iframe de vídeo caso esteja aberto
+  const labelEl = document.getElementById(`label-set-${exerciseId}-${setIdx}`);
+  if (labelEl) labelEl.classList.toggle("checked", !!checked);
+
+  const allDone = sets.every(Boolean);
+  const cardEl = document.getElementById(`exercise-card-${exerciseId}`);
+  const badgeEl = document.getElementById(`done-badge-${exerciseId}`);
+  if (cardEl) cardEl.classList.toggle("exercise-done", allDone);
+  if (badgeEl) badgeEl.style.display = allDone ? "inline-block" : "none";
+
+  updateWorkoutProgressUI(getCurrentWorkout());
+};
+
+window.updateWorkoutWeight = function(exerciseId, value) {
+  ensureWorkoutState();
+  appState.workoutProgress.weights[exerciseId] = String(value).trim();
+  saveState();
+};
+
+window.toggleExerciseVideo = function(exerciseId) {
+  const ex = findExerciseById(exerciseId);
+  if (!ex) return;
+
+  if (!openVideoState[exerciseId]) {
+    openVideoState[exerciseId] = { open: false, useBackup: false };
+  }
+
+  const nextOpen = !openVideoState[exerciseId].open;
+  openVideoState[exerciseId].open = nextOpen;
+
+  const videoBox = document.getElementById(`video-box-${exerciseId}`);
+  const btn = document.getElementById(`btn-video-${exerciseId}`);
+
+  if (videoBox) {
+    if (nextOpen) {
+      const activeId = (openVideoState[exerciseId].useBackup && ex.backupVideoId) ? ex.backupVideoId : ex.videoId;
+      videoBox.innerHTML = buildExerciseVideoInnerHtml(ex, activeId, openVideoState[exerciseId].useBackup);
+      videoBox.classList.add("open");
+    } else {
+      videoBox.classList.remove("open");
+      videoBox.innerHTML = ""; // Remove iframe para não pesar nem continuar tocando
+    }
+  }
+
+  if (btn) {
+    btn.classList.toggle("open", nextOpen);
+    btn.innerHTML = `<span>${nextOpen ? "🔽" : "▶️"}</span><span>${nextOpen ? "Ocultar Execução" : "Ver Execução"}</span>`;
+  }
+};
+
+window.switchExerciseVideo = function(exerciseId) {
+  const ex = findExerciseById(exerciseId);
+  if (!ex || !ex.backupVideoId) return;
+
+  if (!openVideoState[exerciseId]) {
+    openVideoState[exerciseId] = { open: true, useBackup: true };
+  } else {
+    openVideoState[exerciseId].open = true;
+    openVideoState[exerciseId].useBackup = !openVideoState[exerciseId].useBackup;
+  }
+
+  const activeId = openVideoState[exerciseId].useBackup ? ex.backupVideoId : ex.videoId;
+  const videoBox = document.getElementById(`video-box-${exerciseId}`);
+  if (videoBox) {
+    videoBox.innerHTML = buildExerciseVideoInnerHtml(ex, activeId, openVideoState[exerciseId].useBackup);
+    videoBox.classList.add("open");
+  }
+};
+
+function resetCurrentWorkout() {
+  const workout = getCurrentWorkout();
+  if (!workout) return;
+
+  if (confirm(`Deseja zerar todas as séries marcadas do ${workout.titulo} (${workout.grupo})?\n\nSuas cargas (kg) salvas serão mantidas para a próxima semana.`)) {
+    workout.exercicios.forEach(ex => {
+      appState.workoutProgress.completedSets[ex.id] = Array(ex.series || 3).fill(false);
+    });
+    saveState();
+    renderWorkout();
+  }
+}
+
+// --- MINI TIMER DE DESCANSO (60s / 90s) ---
+function formatTimerMMSS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const mins = String(Math.floor(s / 60)).padStart(2, "0");
+  const secs = String(s % 60).padStart(2, "0");
+  return `${mins}:${secs}`;
+}
+
+function playRestTimerBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.4);
+  } catch (e) {
+    // Silencioso caso áudio esteja bloqueado
+  }
+}
+
+function updateRestTimerUI(statusText = "Descanso", stateClass = "") {
+  const bar = document.getElementById("rest-timer-bar");
+  const display = document.getElementById("rest-timer-display");
+  const statusEl = document.getElementById("rest-timer-status");
+  const btnToggle = document.getElementById("btn-timer-toggle");
+  const btnStop = document.getElementById("btn-timer-stop");
+
+  if (display) display.textContent = formatTimerMMSS(restTimerRemaining);
+  if (statusEl) statusEl.textContent = statusText;
+
+  if (bar) {
+    bar.classList.remove("timer-running", "timer-done");
+    if (stateClass) bar.classList.add(stateClass);
+  }
+
+  const hasActive = restTimerRemaining > 0 || stateClass === "timer-done";
+  if (btnToggle) {
+    btnToggle.style.display = restTimerRemaining > 0 ? "inline-flex" : "none";
+    btnToggle.textContent = restTimerRunning ? "⏸️" : "▶️";
+  }
+  if (btnStop) {
+    btnStop.style.display = hasActive ? "inline-flex" : "none";
+  }
+}
+
+function startRestTimer(seconds) {
+  if (restTimerInterval) {
+    clearInterval(restTimerInterval);
+    restTimerInterval = null;
+  }
+
+  restTimerRemaining = seconds;
+  restTimerRunning = true;
+  if (navigator.vibrate) navigator.vibrate(15);
+
+  updateRestTimerUI(`Descansando (${seconds}s)`, "timer-running");
+
+  restTimerInterval = setInterval(() => {
+    if (!restTimerRunning) return;
+    restTimerRemaining -= 1;
+
+    if (restTimerRemaining <= 0) {
+      restTimerRemaining = 0;
+      restTimerRunning = false;
+      clearInterval(restTimerInterval);
+      restTimerInterval = null;
+
+      updateRestTimerUI("Descanso concluído!", "timer-done");
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      playRestTimerBeep();
+    } else {
+      updateRestTimerUI("Descansando...", "timer-running");
+    }
+  }, 1000);
+}
+
+function toggleRestTimer() {
+  if (restTimerRemaining <= 0) return;
+  restTimerRunning = !restTimerRunning;
+  updateRestTimerUI(restTimerRunning ? "Descansando..." : "Pausado", restTimerRunning ? "timer-running" : "");
+}
+
+function stopRestTimer() {
+  if (restTimerInterval) {
+    clearInterval(restTimerInterval);
+    restTimerInterval = null;
+  }
+  restTimerRemaining = 0;
+  restTimerRunning = false;
+  updateRestTimerUI("Descanso", "");
+}
+
+// ==========================================================================
 // CADASTRO DE NOVO ALIMENTO PERSONALIZADO
 // ==========================================================================
 
@@ -1657,7 +2052,12 @@ function handleImportJSON(event) {
           manualShoppingItems: Array.isArray(imported.manualShoppingItems) ? imported.manualShoppingItems : [],
           shoppingChecked: imported.shoppingChecked || {},
           shoppingCustomBuyQty: imported.shoppingCustomBuyQty || {},
-          recipes: Array.isArray(imported.recipes) ? imported.recipes : [...INITIAL_RECIPES]
+          recipes: Array.isArray(imported.recipes) ? imported.recipes : [...INITIAL_RECIPES],
+          workoutProgress: {
+            selectedWorkout: imported.workoutProgress?.selectedWorkout || "A",
+            completedSets: imported.workoutProgress?.completedSets || {},
+            weights: imported.workoutProgress?.weights || {}
+          }
         };
 
         syncPantryWithFoods();
@@ -1669,6 +2069,7 @@ function handleImportJSON(event) {
         renderPantry();
         renderShoppingList();
         renderRecipes();
+        renderWorkout();
         closeModal("modal-backup");
         alert("Backup restaurado com sucesso!");
       }
@@ -1689,6 +2090,7 @@ function resetAllData() {
     renderPantry();
     renderShoppingList();
     renderRecipes();
+    renderWorkout();
     closeModal("modal-backup");
     alert("Aplicativo restaurado para as configurações de fábrica.");
   }
@@ -1732,6 +2134,7 @@ function setupTabs() {
         if (targetId === "tab-despensa") renderPantry();
         if (targetId === "tab-compras") renderShoppingList();
         if (targetId === "tab-receitas") renderRecipes();
+        if (targetId === "tab-treinos") renderWorkout();
       }
     });
   });
@@ -1761,6 +2164,7 @@ document.addEventListener("DOMContentLoaded", () => {
   renderPantry();
   renderShoppingList();
   renderRecipes();
+  renderWorkout();
 
   // Navegação de Dias
   document.getElementById("btn-prev-day").addEventListener("click", () => changeDate(-1));
@@ -1817,6 +2221,26 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-add-recipe-ingredient-row").addEventListener("click", addRecipeIngredientRow);
   document.getElementById("btn-save-new-recipe").addEventListener("click", handleSaveNewRecipe);
   document.getElementById("btn-confirm-launch-recipe").addEventListener("click", handleConfirmLaunchRecipe);
+
+  // Aba 5: Treinos (Seletor, Reset e Mini Timer de Descanso)
+  document.querySelectorAll(".workout-pill-btn[data-workout]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      selectWorkout(btn.getAttribute("data-workout"));
+    });
+  });
+
+  const btnResetWorkout = document.getElementById("btn-reset-workout");
+  if (btnResetWorkout) btnResetWorkout.addEventListener("click", resetCurrentWorkout);
+
+  const btnTimer60 = document.getElementById("btn-timer-60");
+  const btnTimer90 = document.getElementById("btn-timer-90");
+  const btnTimerToggle = document.getElementById("btn-timer-toggle");
+  const btnTimerStop = document.getElementById("btn-timer-stop");
+
+  if (btnTimer60) btnTimer60.addEventListener("click", () => startRestTimer(60));
+  if (btnTimer90) btnTimer90.addEventListener("click", () => startRestTimer(90));
+  if (btnTimerToggle) btnTimerToggle.addEventListener("click", toggleRestTimer);
+  if (btnTimerStop) btnTimerStop.addEventListener("click", stopRestTimer);
 
   // Modais - Metas
   document.getElementById("btn-open-goals-modal").addEventListener("click", openGoalsModal);

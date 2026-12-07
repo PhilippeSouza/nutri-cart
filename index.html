@@ -291,6 +291,70 @@
       </div>
     </section>
 
+    <!-- ABA 5: TREINOS (FICHA DE TREINO) -->
+    <section class="tab-pane" id="tab-treinos">
+      <!-- Card Superior: Seletor de Treinos + Progresso + Cronômetro -->
+      <div class="section-card workout-header-card">
+        <div class="section-card-title" style="margin-bottom: 10px;">
+          <span>🏋️ Ficha de Treino</span>
+          <button class="btn-danger-outline" id="btn-reset-workout" title="Zerar séries concluídas deste treino">🔄 Resetar Treino</button>
+        </div>
+
+        <!-- Seletor de Treinos (A, B, C, D) -->
+        <div class="workout-selector-grid" id="workout-selector">
+          <button type="button" class="workout-pill-btn active" data-workout="A">
+            <span class="workout-pill-title">Treino A</span>
+            <span class="workout-pill-sub">Seg / Qui · Peito e Tríceps</span>
+          </button>
+          <button type="button" class="workout-pill-btn" data-workout="B">
+            <span class="workout-pill-title">Treino B</span>
+            <span class="workout-pill-sub">Ter / Sex · Costas e Bíceps</span>
+          </button>
+          <button type="button" class="workout-pill-btn" data-workout="C">
+            <span class="workout-pill-title">Treino C</span>
+            <span class="workout-pill-sub">Qua · Ombros e Abdômen</span>
+          </button>
+          <button type="button" class="workout-pill-btn" data-workout="D">
+            <span class="workout-pill-title">Treino D</span>
+            <span class="workout-pill-sub">Sáb · Pernas Completas</span>
+          </button>
+        </div>
+
+        <!-- Barra de Progresso do Treino -->
+        <div class="workout-progress-box">
+          <div class="workout-progress-top">
+            <span class="workout-progress-label" id="workout-progress-title">Treino A — Peito e Tríceps</span>
+            <span class="workout-progress-count" id="workout-progress-text">0 / 15 séries</span>
+          </div>
+          <div class="progress-bar-bg" style="margin: 6px 0 0 0;">
+            <div class="progress-bar-fill fill-prot" id="workout-progress-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Timer de Descanso Fixo/Acessível -->
+      <div class="rest-timer-bar" id="rest-timer-bar">
+        <div class="rest-timer-left">
+          <span class="rest-timer-icon">⏱️</span>
+          <div>
+            <div class="rest-timer-label" id="rest-timer-status">Descanso</div>
+            <div class="rest-timer-display" id="rest-timer-display">00:00</div>
+          </div>
+        </div>
+        <div class="rest-timer-controls">
+          <button type="button" class="btn-timer-preset" id="btn-timer-60">60s</button>
+          <button type="button" class="btn-timer-preset" id="btn-timer-90">90s</button>
+          <button type="button" class="btn-timer-action" id="btn-timer-toggle" title="Pausar ou Retomar" style="display: none;">⏸️</button>
+          <button type="button" class="btn-timer-action" id="btn-timer-stop" title="Zerar timer" style="display: none;">⏹️</button>
+        </div>
+      </div>
+
+      <!-- Lista de Exercícios -->
+      <div class="workout-exercises-list" id="workout-exercises-container">
+        <!-- Populado dinamicamente -->
+      </div>
+    </section>
+
   </main>
 
   <!-- BARRA INFERIOR FIXA DE NAVEGAÇÃO MOBILE (ESTILO APP NATIVO) -->
@@ -310,6 +374,10 @@
     <button class="nav-tab-btn" data-tab="tab-receitas">
       <span class="nav-tab-icon">🍳</span>
       <span class="nav-tab-label">Receitas</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="tab-treinos">
+      <span class="nav-tab-icon">🏋️</span>
+      <span class="nav-tab-label">Treinos</span>
     </button>
   </nav>
 
@@ -597,6 +665,7 @@
   <!-- SCRIPTS -->
   <script src="foods.js"></script>
   <script src="recipes-data.js"></script>
+  <script src="workouts-data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

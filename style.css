@@ -1539,22 +1539,23 @@ button:active {
   gap: 3px;
   color: var(--text-dim);
   cursor: pointer;
-  padding: 8px 4px;
+  padding: 6px 2px;
   border-radius: var(--radius-md);
   transition: all 0.2s ease;
   flex: 1;
+  min-width: 0;
 }
 
 .nav-tab-icon {
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   line-height: 1;
   transition: transform 0.2s ease;
 }
 
 .nav-tab-label {
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   white-space: nowrap;
 }
 
@@ -1623,4 +1624,454 @@ button:active {
 .shopping-item {
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
+}
+
+/* ==========================================================================
+   ESTILOS DA ABA 5 (TREINOS / FICHA DE TREINO)
+   ========================================================================== */
+
+.workout-header-card {
+  margin-bottom: 12px;
+}
+
+.workout-selector-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.workout-pill-btn {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 10px 8px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transition: all 0.2s ease;
+}
+
+.workout-pill-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-main);
+}
+
+.workout-pill-btn.active {
+  background: rgba(59, 130, 246, 0.16);
+  border-color: var(--accent-primary);
+  box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+}
+
+.workout-pill-title {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.workout-pill-btn.active .workout-pill-title {
+  color: #60a5fa;
+}
+
+.workout-pill-sub {
+  font-size: 0.7rem;
+  color: var(--text-dim);
+  line-height: 1.25;
+}
+
+.workout-pill-btn.active .workout-pill-sub {
+  color: #cbd5e1;
+}
+
+.workout-progress-box {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+}
+
+.workout-progress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+}
+
+.workout-progress-label {
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.workout-progress-count {
+  font-weight: 700;
+  color: var(--accent-prot);
+  white-space: nowrap;
+}
+
+/* Mini Timer de Descanso */
+.rest-timer-bar {
+  position: sticky;
+  top: 58px;
+  z-index: 35;
+  background: rgba(21, 29, 46, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-md);
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  box-shadow: var(--shadow-md);
+  transition: border-color 0.25s ease, background-color 0.25s ease;
+}
+
+.rest-timer-bar.timer-running {
+  border-left-color: var(--accent-kcal);
+}
+
+.rest-timer-bar.timer-done {
+  border-left-color: var(--accent-prot);
+  border-color: var(--accent-prot);
+  background: rgba(16, 185, 129, 0.14);
+}
+
+.rest-timer-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rest-timer-icon {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.rest-timer-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rest-timer-display {
+  font-size: 1.15rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+  line-height: 1.15;
+}
+
+.rest-timer-bar.timer-running .rest-timer-display {
+  color: var(--accent-kcal);
+}
+
+.rest-timer-bar.timer-done .rest-timer-display {
+  color: var(--accent-prot);
+}
+
+.rest-timer-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn-timer-preset {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 7px 11px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.btn-timer-preset:hover {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: var(--accent-primary);
+  color: #60a5fa;
+}
+
+.btn-timer-action {
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+/* Lista de Cards de Exercícios */
+.workout-exercises-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exercise-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.exercise-card.exercise-done {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), var(--bg-card));
+}
+
+.exercise-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.exercise-title {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--text-main);
+  line-height: 1.3;
+}
+
+.exercise-num {
+  color: #60a5fa;
+  margin-right: 4px;
+}
+
+.exercise-meta-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 5px;
+}
+
+.exercise-reps-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(59, 130, 246, 0.15);
+  color: #60a5fa;
+  border: 1px solid rgba(59, 130, 246, 0.3);
+}
+
+.exercise-done-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: rgba(16, 185, 129, 0.18);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+
+.exercise-tip {
+  background: var(--bg-input);
+  border-left: 3px solid var(--accent-warning);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  padding: 8px 10px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+/* Séries (S1, S2, S3) + Carga (kg) */
+.exercise-controls-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 10px;
+}
+
+.sets-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.set-check-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 7px 10px;
+  border-radius: var(--radius-sm);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.set-check-label input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent-prot);
+  cursor: pointer;
+  margin: 0;
+}
+
+.set-check-label.checked {
+  background: rgba(16, 185, 129, 0.18);
+  border-color: var(--accent-prot);
+  color: #34d399;
+}
+
+.weight-input-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.weight-input-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-dim);
+}
+
+.workout-weight-input {
+  width: 72px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 6px 8px;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  font-weight: 700;
+  outline: none;
+}
+
+.workout-weight-input:focus {
+  border-color: var(--border-focus);
+}
+
+/* Botão Ver Execução e Player YouTube */
+.exercise-video-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-watch-video {
+  flex: 1;
+  background: var(--bg-input);
+  border: 1px solid var(--border-color);
+  color: var(--text-main);
+  padding: 9px 12px;
+  border-radius: var(--radius-md);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all 0.2s;
+}
+
+.btn-watch-video:hover,
+.btn-watch-video.open {
+  background: rgba(59, 130, 246, 0.15);
+  border-color: var(--accent-primary);
+  color: #60a5fa;
+}
+
+.video-player-container {
+  display: none;
+  flex-direction: column;
+  gap: 8px;
+  animation: fadeIn 0.2s ease-in-out;
+}
+
+.video-player-container.open {
+  display: flex;
+}
+
+.video-aspect-box {
+  position: relative;
+  width: 100%;
+  padding-top: 56.25%; /* 16:9 */
+  background: #000;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-color);
+}
+
+.video-aspect-box iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-links-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.76rem;
+}
+
+.link-open-youtube {
+  color: var(--text-muted);
+  text-decoration: none;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.link-open-youtube:hover {
+  color: #60a5fa;
+  text-decoration: underline;
+}
+
+.btn-backup-video {
+  background: transparent;
+  border: 1px solid var(--border-color);
+  color: var(--text-muted);
+  padding: 3px 8px;
+  border-radius: var(--radius-sm);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-backup-video:hover {
+  border-color: var(--accent-warning);
+  color: #fbbf24;
 }
