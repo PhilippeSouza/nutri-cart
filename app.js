@@ -2,7 +2,26 @@
 // NUTRICART - CONTROLE DE DIETA & COMPRAS (CORE JAVASCRIPT)
 // ==========================================================================
 
-const STORAGE_KEY = "nutricart_data_v1";
+const PROFILE_META_KEY = "nutricart_profiles_meta_v1";
+
+const PROFILE_CONFIGS = {
+  me: {
+    id: "me",
+    storageKey: "nutricart_data_v1",
+    workoutStorageKey: "nutricart_workout_me_v1",
+    defaultName: "Meu Acesso",
+    icon: "👤",
+    defaultGoals: { calories: 1850, protein: 145 }
+  },
+  her: {
+    id: "her",
+    storageKey: "nutricart_data_her_v1",
+    workoutStorageKey: "nutricart_workout_her_v1",
+    defaultName: "Acesso Dela",
+    icon: "👩",
+    defaultGoals: { calories: 1550, protein: 110 }
+  }
+};
 
 const MEALS_CONFIG = [
   { id: "cafe", name: "Café da Manhã", icon: "☕" },
@@ -11,25 +30,96 @@ const MEALS_CONFIG = [
   { id: "jantar", name: "Jantar", icon: "🍽️" }
 ];
 
-// Estado padrão inicial do aplicativo
-const DEFAULT_STATE = {
-  goals: {
-    calories: 1850,
-    protein: 145
-  },
-  foods: typeof INITIAL_FOODS !== "undefined" ? [...INITIAL_FOODS] : [],
-  dailyLog: [],
-  pantry: [], // { foodId, currentQty, minStock }
-  manualShoppingItems: [], // { id, name, qtyStr, checked }
-  shoppingChecked: {}, // { [itemId]: boolean }
-  shoppingCustomBuyQty: {}, // { [foodId]: number }
-  recipes: typeof INITIAL_RECIPES !== "undefined" ? [...INITIAL_RECIPES] : [],
-  workoutProgress: {
-    selectedWorkout: "A",
-    completedSets: {}, // { [exerciseId]: [bool, bool, bool] }
-    weights: {} // { [exerciseId]: string }
+let profileMeta = {
+  activeProfile: "me",
+  names: {
+    me: "Meu Acesso",
+    her: "Acesso Dela"
   }
 };
+
+let currentProfile = "me";
+let activeWorkoutProfile = "me";
+let workoutProgressStore = {
+  me: { selectedWorkout: "A", completedSets: {}, weights: {} },
+  her: { selectedWorkout: "A1", completedSets: {}, weights: {} }
+};
+
+function getProfileBaseFoods(profileId = currentProfile) {
+  if (profileId === "her") {
+    return typeof INITIAL_FOODS_HER !== "undefined" ? [...INITIAL_FOODS_HER] : [];
+  }
+  return typeof INITIAL_FOODS !== "undefined" ? [...INITIAL_FOODS] : [];
+}
+
+function getProfileBaseRecipes(profileId = currentProfile) {
+  if (profileId === "her") {
+    return [];
+  }
+  return typeof INITIAL_RECIPES !== "undefined" ? [...INITIAL_RECIPES] : [];
+}
+
+function getDefaultStateForProfile(profileId = currentProfile) {
+  const cfg = PROFILE_CONFIGS[profileId] || PROFILE_CONFIGS.me;
+  return {
+    goals: { ...cfg.defaultGoals },
+    foods: getProfileBaseFoods(profileId),
+    dailyLog: [],
+    pantry: [],
+    manualShoppingItems: [],
+    shoppingChecked: {},
+    shoppingCustomBuyQty: {},
+    recipes: getProfileBaseRecipes(profileId)
+  };
+}
+
+function getActiveStorageKey() {
+  return (PROFILE_CONFIGS[currentProfile] || PROFILE_CONFIGS.me).storageKey;
+}
+
+function loadProfileMeta() {
+  try {
+    const raw = localStorage.getItem(PROFILE_META_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      profileMeta = {
+        activeProfile: parsed.activeProfile === "her" ? "her" : "me",
+        names: {
+          me: (parsed.names?.me || "Meu Acesso").trim() || "Meu Acesso",
+          her: (parsed.names?.her || "Acesso Dela").trim() || "Acesso Dela"
+        }
+      };
+    }
+  } catch (e) {
+    console.error("Erro ao carregar metadados de perfil:", e);
+  }
+
+  // Suporte a link direto via URL (?perfil=ela ou ?perfil=eu)
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const paramPerfil = (params.get("perfil") || "").toLowerCase();
+    if (paramPerfil === "ela" || paramPerfil === "her") {
+      profileMeta.activeProfile = "her";
+      saveProfileMeta();
+    } else if (paramPerfil === "eu" || paramPerfil === "me") {
+      profileMeta.activeProfile = "me";
+      saveProfileMeta();
+    }
+  } catch (e) {
+    // Ignora caso URLSearchParams indisponível
+  }
+
+  currentProfile = profileMeta.activeProfile;
+  activeWorkoutProfile = currentProfile;
+}
+
+function saveProfileMeta() {
+  try {
+    localStorage.setItem(PROFILE_META_KEY, JSON.stringify(profileMeta));
+  } catch (e) {
+    console.error("Erro ao salvar metadados de perfil:", e);
+  }
+}
 
 let appState = null;
 let currentSelectedDate = getTodayDateString();
@@ -117,18 +207,76 @@ function syncPantryWithFoods() {
 }
 
 function syncRecipesWithInitial() {
-  if (typeof INITIAL_RECIPES !== "undefined") {
-    const customUserRecipes = (appState.recipes || []).filter(r => r.custom === true);
-    appState.recipes = [...INITIAL_RECIPES, ...customUserRecipes];
+  const baseRecipes = getProfileBaseRecipes(currentProfile);
+  const customUserRecipes = (appState.recipes || []).filter(r => r.custom === true);
+  appState.recipes = [...baseRecipes, ...customUserRecipes];
+}
+
+function loadWorkoutProgressForProfile(profileId) {
+  const cfg = PROFILE_CONFIGS[profileId] || PROFILE_CONFIGS.me;
+  const defaultWorkoutId = profileId === "her" ? "A1" : "A";
+  let loaded = {
+    selectedWorkout: defaultWorkoutId,
+    completedSets: {},
+    weights: {}
+  };
+
+  try {
+    const raw = localStorage.getItem(cfg.workoutStorageKey);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      loaded = {
+        selectedWorkout: parsed.selectedWorkout || defaultWorkoutId,
+        completedSets: parsed.completedSets || {},
+        weights: parsed.weights || {}
+      };
+    } else if (profileId === "me") {
+      // Migração transparente de progresso salvo anteriormente dentro de nutricart_data_v1
+      const legacyRaw = localStorage.getItem(PROFILE_CONFIGS.me.storageKey);
+      if (legacyRaw) {
+        const legacyParsed = JSON.parse(legacyRaw);
+        if (legacyParsed && legacyParsed.workoutProgress) {
+          loaded = {
+            selectedWorkout: legacyParsed.workoutProgress.selectedWorkout || "A",
+            completedSets: legacyParsed.workoutProgress.completedSets || {},
+            weights: legacyParsed.workoutProgress.weights || {}
+          };
+          localStorage.setItem(cfg.workoutStorageKey, JSON.stringify(loaded));
+        }
+      }
+    }
+  } catch (err) {
+    console.error("Erro ao carregar progresso de treino:", err);
+  }
+
+  workoutProgressStore[profileId] = loaded;
+  return loaded;
+}
+
+function saveWorkoutProgressForProfile(profileId = activeWorkoutProfile) {
+  const cfg = PROFILE_CONFIGS[profileId] || PROFILE_CONFIGS.me;
+  try {
+    localStorage.setItem(cfg.workoutStorageKey, JSON.stringify(workoutProgressStore[profileId]));
+  } catch (err) {
+    console.error("Erro ao salvar progresso de treino:", err);
   }
 }
 
+function loadAllWorkoutProgress() {
+  loadWorkoutProgressForProfile("me");
+  loadWorkoutProgressForProfile("her");
+}
+
 function loadState() {
+  const storageKey = getActiveStorageKey();
+  const defaults = getDefaultStateForProfile(currentProfile);
+  const baseFoods = getProfileBaseFoods(currentProfile);
+
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(storageKey);
     if (raw) {
       const parsed = JSON.parse(raw);
-      const mergedFoods = [...INITIAL_FOODS];
+      const mergedFoods = [...baseFoods];
       if (Array.isArray(parsed.foods)) {
         parsed.foods.forEach(f => {
           if (!mergedFoods.some(base => base.id === f.id)) {
@@ -144,29 +292,24 @@ function loadState() {
       }));
 
       appState = {
-        goals: { ...DEFAULT_STATE.goals, ...(parsed.goals || {}) },
+        goals: { ...defaults.goals, ...(parsed.goals || {}) },
         foods: mergedFoods,
         dailyLog: migratedLogs,
         pantry: Array.isArray(parsed.pantry) ? parsed.pantry : [],
         manualShoppingItems: Array.isArray(parsed.manualShoppingItems) ? parsed.manualShoppingItems : [],
         shoppingChecked: parsed.shoppingChecked || {},
         shoppingCustomBuyQty: parsed.shoppingCustomBuyQty || {},
-        recipes: Array.isArray(parsed.recipes) && parsed.recipes.length > 0 ? parsed.recipes : [...INITIAL_RECIPES],
-        workoutProgress: {
-          selectedWorkout: parsed.workoutProgress?.selectedWorkout || "A",
-          completedSets: parsed.workoutProgress?.completedSets || {},
-          weights: parsed.workoutProgress?.weights || {}
-        }
+        recipes: Array.isArray(parsed.recipes) ? parsed.recipes : getProfileBaseRecipes(currentProfile)
       };
     } else {
-      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      appState = JSON.parse(JSON.stringify(defaults));
     }
     syncPantryWithFoods();
     syncRecipesWithInitial();
     saveState();
   } catch (err) {
     console.error("Erro ao carregar estado do localStorage:", err);
-    appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+    appState = JSON.parse(JSON.stringify(defaults));
     syncPantryWithFoods();
     syncRecipesWithInitial();
   }
@@ -174,9 +317,122 @@ function loadState() {
 
 function saveState() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+    localStorage.setItem(getActiveStorageKey(), JSON.stringify(appState));
   } catch (err) {
     console.error("Erro ao salvar no localStorage:", err);
+  }
+}
+
+function updateProfileUI() {
+  const chip = document.getElementById("btn-open-profile-switcher");
+  const iconEl = document.getElementById("active-profile-icon");
+  const nameEl = document.getElementById("active-profile-name");
+
+  const cfg = PROFILE_CONFIGS[currentProfile] || PROFILE_CONFIGS.me;
+  const displayName = profileMeta.names[currentProfile] || cfg.defaultName;
+
+  if (iconEl) iconEl.textContent = cfg.icon;
+  if (nameEl) nameEl.textContent = displayName;
+  if (chip) chip.classList.toggle("profile-her", currentProfile === "her");
+
+  // Atualiza modal de perfis
+  const cardMe = document.getElementById("btn-select-profile-me");
+  const cardHer = document.getElementById("btn-select-profile-her");
+  const cardNameMe = document.getElementById("profile-card-name-me");
+  const cardNameHer = document.getElementById("profile-card-name-her");
+
+  if (cardMe) cardMe.classList.toggle("active", currentProfile === "me");
+  if (cardHer) {
+    cardHer.classList.toggle("active", currentProfile === "her");
+    cardHer.classList.add("card-her");
+  }
+  if (cardNameMe) cardNameMe.textContent = profileMeta.names.me;
+  if (cardNameHer) cardNameHer.textContent = profileMeta.names.her;
+}
+
+function openProfileSwitcherModal() {
+  updateProfileUI();
+  const inMe = document.getElementById("input-profile-name-me");
+  const inHer = document.getElementById("input-profile-name-her");
+  const linkInput = document.getElementById("input-her-direct-link");
+
+  if (inMe) inMe.value = profileMeta.names.me;
+  if (inHer) inHer.value = profileMeta.names.her;
+  if (linkInput) {
+    const baseUrl = window.location.origin + window.location.pathname;
+    linkInput.value = `${baseUrl}?perfil=ela`;
+  }
+  openModal("modal-profiles");
+}
+
+function switchAppProfile(profileId) {
+  if (profileId !== "me" && profileId !== "her") return;
+  if (navigator.vibrate) navigator.vibrate(15);
+
+  currentProfile = profileId;
+  profileMeta.activeProfile = profileId;
+  activeWorkoutProfile = profileId;
+  saveProfileMeta();
+
+  // Limpa campos de busca ao alternar
+  currentSearchTerm = "";
+  currentPantrySearchTerm = "";
+  currentRecipeFilter = "all";
+  const foodSearch = document.getElementById("food-search-input");
+  const pantrySearch = document.getElementById("pantry-search-input");
+  if (foodSearch) foodSearch.value = "";
+  if (pantrySearch) pantrySearch.value = "";
+
+  // Restaura filtro visual de receitas
+  document.querySelectorAll("[data-recipe-filter]").forEach(b => b.classList.remove("active"));
+  const filterAllBtn = document.getElementById("btn-recipe-filter-all");
+  if (filterAllBtn) filterAllBtn.classList.add("active");
+
+  loadState();
+  loadAllWorkoutProgress();
+  updateProfileUI();
+  populateFoodSelect();
+  renderMeals();
+  updateDashboard();
+  renderPantry();
+  renderShoppingList();
+  renderRecipes();
+  renderWorkout();
+
+  closeModal("modal-profiles");
+}
+
+function handleSaveProfileNames() {
+  const inMe = document.getElementById("input-profile-name-me");
+  const inHer = document.getElementById("input-profile-name-her");
+
+  const nameMe = (inMe?.value || "").trim() || "Meu Acesso";
+  const nameHer = (inHer?.value || "").trim() || "Acesso Dela";
+
+  profileMeta.names.me = nameMe;
+  profileMeta.names.her = nameHer;
+  saveProfileMeta();
+  updateProfileUI();
+  alert("Nomes dos acessos atualizados!");
+}
+
+function handleCopyHerDirectLink() {
+  const linkInput = document.getElementById("input-her-direct-link");
+  if (!linkInput) return;
+
+  const url = linkInput.value;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(url).then(() => {
+      alert("Link direto copiado! Basta enviar para o celular dela e abrir no navegador.");
+    }).catch(() => {
+      linkInput.select();
+      document.execCommand("copy");
+      alert("Link direto copiado!");
+    });
+  } else {
+    linkInput.select();
+    document.execCommand("copy");
+    alert("Link direto copiado!");
   }
 }
 
@@ -1216,12 +1472,27 @@ function renderRecipes() {
   });
 
   if (filtered.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">🍳</div>
-        <p>Nenhuma receita encontrada nesta categoria.</p>
-      </div>
-    `;
+    if (currentProfile === "her" && appState.recipes.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🍳</div>
+          <p><strong>Monte suas receitas favoritas aqui!</strong></p>
+          <p style="font-size: 0.82rem; margin: 6px 0 14px 0;">
+            Crie seus próprios cafés, lanches, almoços e marmitas usando os alimentos da base padrão — tudo fica salvo para lançar com 1 clique.
+          </p>
+          <button type="button" class="btn-primary" onclick="openNewRecipeModal()" style="width: auto; margin: 0 auto; padding: 10px 18px;">
+            <span>➕</span> Criar Minha Primeira Receita
+          </button>
+        </div>
+      `;
+    } else {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">🍳</div>
+          <p>Nenhuma receita encontrada nesta categoria.</p>
+        </div>
+      `;
+    }
     return;
   }
 
@@ -1541,7 +1812,7 @@ window.deleteCustomRecipe = function(recipeId) {
 };
 
 // ==========================================================================
-// ABA 5: TREINOS (FICHA DE TREINO, SÉRIES, CARGAS, VÍDEOS & TIMER)
+// ABA 5: TREINOS (FICHA DE TREINO, PERFIS INDEPENDENTES, VÍDEOS & TIMER)
 // ==========================================================================
 
 let restTimerInterval = null;
@@ -1549,53 +1820,61 @@ let restTimerRemaining = 0;
 let restTimerRunning = false;
 const openVideoState = {}; // { [exerciseId]: { open: boolean, useBackup: boolean } }
 
-function ensureWorkoutState() {
-  if (!appState.workoutProgress || typeof appState.workoutProgress !== "object") {
-    appState.workoutProgress = {
-      selectedWorkout: "A",
+function ensureWorkoutState(profileId = activeWorkoutProfile) {
+  const defaultWorkoutId = profileId === "her" ? "A1" : "A";
+  if (!workoutProgressStore[profileId] || typeof workoutProgressStore[profileId] !== "object") {
+    workoutProgressStore[profileId] = {
+      selectedWorkout: defaultWorkoutId,
       completedSets: {},
       weights: {}
     };
   }
-  if (!appState.workoutProgress.selectedWorkout) {
-    appState.workoutProgress.selectedWorkout = "A";
-  }
-  if (!appState.workoutProgress.completedSets) {
-    appState.workoutProgress.completedSets = {};
-  }
-  if (!appState.workoutProgress.weights) {
-    appState.workoutProgress.weights = {};
-  }
+  const wp = workoutProgressStore[profileId];
+  if (!wp.selectedWorkout) wp.selectedWorkout = defaultWorkoutId;
+  if (!wp.completedSets) wp.completedSets = {};
+  if (!wp.weights) wp.weights = {};
+  return wp;
 }
 
-function getWorkoutsList() {
+function getWorkoutsList(profileId = activeWorkoutProfile) {
+  if (profileId === "her") {
+    return typeof INITIAL_WORKOUTS_HER !== "undefined" ? INITIAL_WORKOUTS_HER : [];
+  }
   return typeof INITIAL_WORKOUTS !== "undefined" ? INITIAL_WORKOUTS : [];
 }
 
-function getCurrentWorkout() {
-  ensureWorkoutState();
-  const list = getWorkoutsList();
-  return list.find(w => w.id === appState.workoutProgress.selectedWorkout) || list[0] || null;
+function getCurrentWorkout(profileId = activeWorkoutProfile) {
+  const wp = ensureWorkoutState(profileId);
+  const list = getWorkoutsList(profileId);
+  return list.find(w => w.id === wp.selectedWorkout) || list[0] || null;
 }
 
-function getExerciseSetsState(exercise) {
-  ensureWorkoutState();
+function getExerciseSetsState(exercise, profileId = activeWorkoutProfile) {
+  const wp = ensureWorkoutState(profileId);
   const numSets = exercise.series || 3;
-  let sets = appState.workoutProgress.completedSets[exercise.id];
+  let sets = wp.completedSets[exercise.id];
   if (!Array.isArray(sets) || sets.length !== numSets) {
     sets = Array(numSets).fill(false);
-    appState.workoutProgress.completedSets[exercise.id] = sets;
+    wp.completedSets[exercise.id] = sets;
   }
   return sets;
 }
 
-function selectWorkout(workoutId) {
-  ensureWorkoutState();
-  appState.workoutProgress.selectedWorkout = workoutId;
+function selectWorkoutProfile(profileId) {
+  if (profileId !== "me" && profileId !== "her") return;
+  activeWorkoutProfile = profileId;
   if (navigator.vibrate) navigator.vibrate(10);
-  saveState();
+  loadWorkoutProgressForProfile(profileId);
   renderWorkout();
 }
+
+window.selectWorkout = function(workoutId) {
+  const wp = ensureWorkoutState(activeWorkoutProfile);
+  wp.selectedWorkout = workoutId;
+  if (navigator.vibrate) navigator.vibrate(10);
+  saveWorkoutProgressForProfile(activeWorkoutProfile);
+  renderWorkout();
+};
 
 function updateWorkoutProgressUI(workout) {
   if (!workout) return;
@@ -1604,7 +1883,7 @@ function updateWorkoutProgressUI(workout) {
   let doneSets = 0;
 
   workout.exercicios.forEach(ex => {
-    const sets = getExerciseSetsState(ex);
+    const sets = getExerciseSetsState(ex, activeWorkoutProfile);
     totalSets += sets.length;
     doneSets += sets.filter(Boolean).length;
   });
@@ -1622,22 +1901,38 @@ function updateWorkoutProgressUI(workout) {
 
 function renderWorkout() {
   const container = document.getElementById("workout-exercises-container");
+  const selectorContainer = document.getElementById("workout-selector");
   if (!container) return;
 
-  const workout = getCurrentWorkout();
+  // Atualiza pills do seletor de perfil de treino (Meu Treino vs Treino Dela)
+  document.querySelectorAll(".workout-profile-pill[data-workout-profile]").forEach(btn => {
+    btn.classList.toggle("active", btn.getAttribute("data-workout-profile") === activeWorkoutProfile);
+  });
+
+  const workoutsList = getWorkoutsList(activeWorkoutProfile);
+  const workout = getCurrentWorkout(activeWorkoutProfile);
+  const wp = ensureWorkoutState(activeWorkoutProfile);
   if (!workout) return;
 
-  // Atualiza botões de seleção (Treino A, B, C, D)
-  document.querySelectorAll(".workout-pill-btn[data-workout]").forEach(btn => {
-    btn.classList.toggle("active", btn.getAttribute("data-workout") === workout.id);
-  });
+  // Renderiza dinamicamente os dias do perfil selecionado (A/B/C/D ou A1/B/A2)
+  if (selectorContainer) {
+    selectorContainer.classList.toggle("grid-3", workoutsList.length === 3);
+    const themeClass = activeWorkoutProfile === "her" ? "theme-her" : "";
+    selectorContainer.innerHTML = workoutsList.map(w => `
+      <button type="button" class="workout-pill-btn ${themeClass} ${w.id === workout.id ? "active" : ""}"
+              data-workout="${w.id}" onclick="selectWorkout('${w.id}')">
+        <span class="workout-pill-title">${escapeHtml(w.titulo)}</span>
+        <span class="workout-pill-sub">${escapeHtml(w.dias)} · ${escapeHtml(w.grupo)}</span>
+      </button>
+    `).join("");
+  }
 
   updateWorkoutProgressUI(workout);
 
   container.innerHTML = workout.exercicios.map(ex => {
-    const sets = getExerciseSetsState(ex);
+    const sets = getExerciseSetsState(ex, activeWorkoutProfile);
     const allDone = sets.every(Boolean);
-    const savedWeight = appState.workoutProgress.weights[ex.id] || "";
+    const savedWeight = wp.weights[ex.id] || "";
     const vidState = openVideoState[ex.id] || { open: false, useBackup: false };
     const activeVideoId = (vidState.useBackup && ex.backupVideoId) ? ex.backupVideoId : ex.videoId;
 
@@ -1724,8 +2019,8 @@ function buildExerciseVideoInnerHtml(ex, videoId, isBackup) {
   `;
 }
 
-function findExerciseById(exerciseId) {
-  const list = getWorkoutsList();
+function findExerciseById(exerciseId, profileId = activeWorkoutProfile) {
+  const list = getWorkoutsList(profileId);
   for (const w of list) {
     const found = w.exercicios.find(ex => ex.id === exerciseId);
     if (found) return found;
@@ -1734,12 +2029,12 @@ function findExerciseById(exerciseId) {
 }
 
 window.toggleWorkoutSet = function(exerciseId, setIdx, checked) {
-  const ex = findExerciseById(exerciseId);
+  const ex = findExerciseById(exerciseId, activeWorkoutProfile);
   if (!ex) return;
 
-  const sets = getExerciseSetsState(ex);
+  const sets = getExerciseSetsState(ex, activeWorkoutProfile);
   sets[setIdx] = !!checked;
-  saveState();
+  saveWorkoutProgressForProfile(activeWorkoutProfile);
 
   if (navigator.vibrate) navigator.vibrate(12);
 
@@ -1753,17 +2048,17 @@ window.toggleWorkoutSet = function(exerciseId, setIdx, checked) {
   if (cardEl) cardEl.classList.toggle("exercise-done", allDone);
   if (badgeEl) badgeEl.style.display = allDone ? "inline-block" : "none";
 
-  updateWorkoutProgressUI(getCurrentWorkout());
+  updateWorkoutProgressUI(getCurrentWorkout(activeWorkoutProfile));
 };
 
 window.updateWorkoutWeight = function(exerciseId, value) {
-  ensureWorkoutState();
-  appState.workoutProgress.weights[exerciseId] = String(value).trim();
-  saveState();
+  const wp = ensureWorkoutState(activeWorkoutProfile);
+  wp.weights[exerciseId] = String(value).trim();
+  saveWorkoutProgressForProfile(activeWorkoutProfile);
 };
 
 window.toggleExerciseVideo = function(exerciseId) {
-  const ex = findExerciseById(exerciseId);
+  const ex = findExerciseById(exerciseId, activeWorkoutProfile);
   if (!ex) return;
 
   if (!openVideoState[exerciseId]) {
@@ -1783,7 +2078,7 @@ window.toggleExerciseVideo = function(exerciseId) {
       videoBox.classList.add("open");
     } else {
       videoBox.classList.remove("open");
-      videoBox.innerHTML = ""; // Remove iframe para não pesar nem continuar tocando
+      videoBox.innerHTML = "";
     }
   }
 
@@ -1794,7 +2089,7 @@ window.toggleExerciseVideo = function(exerciseId) {
 };
 
 window.switchExerciseVideo = function(exerciseId) {
-  const ex = findExerciseById(exerciseId);
+  const ex = findExerciseById(exerciseId, activeWorkoutProfile);
   if (!ex || !ex.backupVideoId) return;
 
   if (!openVideoState[exerciseId]) {
@@ -1813,14 +2108,16 @@ window.switchExerciseVideo = function(exerciseId) {
 };
 
 function resetCurrentWorkout() {
-  const workout = getCurrentWorkout();
+  const workout = getCurrentWorkout(activeWorkoutProfile);
   if (!workout) return;
 
-  if (confirm(`Deseja zerar todas as séries marcadas do ${workout.titulo} (${workout.grupo})?\n\nSuas cargas (kg) salvas serão mantidas para a próxima semana.`)) {
+  const profileLabel = activeWorkoutProfile === "her" ? "Treino Dela (AB 2x)" : "Meu Treino (ABC+D)";
+  if (confirm(`Deseja zerar todas as séries marcadas do ${workout.titulo} — ${profileLabel}?\n\nSuas cargas (kg) salvas serão mantidas para a próxima semana.`)) {
+    const wp = ensureWorkoutState(activeWorkoutProfile);
     workout.exercicios.forEach(ex => {
-      appState.workoutProgress.completedSets[ex.id] = Array(ex.series || 3).fill(false);
+      wp.completedSets[ex.id] = Array(ex.series || 3).fill(false);
     });
-    saveState();
+    saveWorkoutProgressForProfile(activeWorkoutProfile);
     renderWorkout();
   }
 }
@@ -2012,11 +2309,17 @@ function handleSaveGoals() {
 // ==========================================================================
 
 function exportBackupJSON() {
-  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+  const payload = {
+    profile: currentProfile,
+    ...appState,
+    workoutProgress: workoutProgressStore[currentProfile]
+  };
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(payload, null, 2));
   const dateStr = new Date().toISOString().split("T")[0];
+  const suffix = currentProfile === "her" ? "_ela" : "";
   const downloadAnchor = document.createElement("a");
   downloadAnchor.setAttribute("href", dataStr);
-  downloadAnchor.setAttribute("download", `nutricart_backup_${dateStr}.json`);
+  downloadAnchor.setAttribute("download", `nutricart_backup${suffix}_${dateStr}.json`);
   document.body.appendChild(downloadAnchor);
   downloadAnchor.click();
   downloadAnchor.remove();
@@ -2034,8 +2337,9 @@ function handleImportJSON(event) {
         throw new Error("Formato JSON inválido");
       }
 
-      if (confirm("Importar este backup substituirá os dados atuais. Continuar?")) {
-        const baseFoods = [...INITIAL_FOODS];
+      const activeName = profileMeta.names[currentProfile] || "Acesso Atual";
+      if (confirm(`Importar este backup substituirá os dados de "${activeName}". Continuar?`)) {
+        const baseFoods = getProfileBaseFoods(currentProfile);
         if (Array.isArray(imported.foods)) {
           imported.foods.forEach(f => {
             if (!baseFoods.some(b => b.id === f.id)) {
@@ -2044,21 +2348,27 @@ function handleImportJSON(event) {
           });
         }
 
+        const defaults = getDefaultStateForProfile(currentProfile);
         appState = {
-          goals: imported.goals || DEFAULT_STATE.goals,
+          goals: imported.goals || defaults.goals,
           foods: baseFoods,
           dailyLog: Array.isArray(imported.dailyLog) ? imported.dailyLog : [],
           pantry: Array.isArray(imported.pantry) ? imported.pantry : [],
           manualShoppingItems: Array.isArray(imported.manualShoppingItems) ? imported.manualShoppingItems : [],
           shoppingChecked: imported.shoppingChecked || {},
           shoppingCustomBuyQty: imported.shoppingCustomBuyQty || {},
-          recipes: Array.isArray(imported.recipes) ? imported.recipes : [...INITIAL_RECIPES],
-          workoutProgress: {
-            selectedWorkout: imported.workoutProgress?.selectedWorkout || "A",
-            completedSets: imported.workoutProgress?.completedSets || {},
-            weights: imported.workoutProgress?.weights || {}
-          }
+          recipes: Array.isArray(imported.recipes) ? imported.recipes : getProfileBaseRecipes(currentProfile)
         };
+
+        if (imported.workoutProgress) {
+          const defaultW = currentProfile === "her" ? "A1" : "A";
+          workoutProgressStore[currentProfile] = {
+            selectedWorkout: imported.workoutProgress.selectedWorkout || defaultW,
+            completedSets: imported.workoutProgress.completedSets || {},
+            weights: imported.workoutProgress.weights || {}
+          };
+          saveWorkoutProgressForProfile(currentProfile);
+        }
 
         syncPantryWithFoods();
         syncRecipesWithInitial();
@@ -2081,9 +2391,13 @@ function handleImportJSON(event) {
 }
 
 function resetAllData() {
-  if (confirm("ATENÇÃO: Isso apagará TODOS os dados, receitas e histórico, voltando ao estado original. Tem certeza?")) {
-    localStorage.removeItem(STORAGE_KEY);
+  const activeName = profileMeta.names[currentProfile] || "Acesso Atual";
+  if (confirm(`ATENÇÃO: Isso apagará TODOS os dados, receitas, treino e histórico de "${activeName}", voltando ao estado original (o outro acesso permanece intacto). Tem certeza?`)) {
+    const cfg = PROFILE_CONFIGS[currentProfile] || PROFILE_CONFIGS.me;
+    localStorage.removeItem(cfg.storageKey);
+    localStorage.removeItem(cfg.workoutStorageKey);
     loadState();
+    loadWorkoutProgressForProfile(currentProfile);
     populateFoodSelect();
     renderMeals();
     updateDashboard();
@@ -2092,7 +2406,7 @@ function resetAllData() {
     renderRecipes();
     renderWorkout();
     closeModal("modal-backup");
-    alert("Aplicativo restaurado para as configurações de fábrica.");
+    alert(`"${activeName}" restaurado para as configurações de fábrica.`);
   }
 }
 
@@ -2155,7 +2469,10 @@ function escapeHtml(str) {
 // ==========================================================================
 
 document.addEventListener("DOMContentLoaded", () => {
+  loadProfileMeta();
   loadState();
+  loadAllWorkoutProgress();
+  updateProfileUI();
   setupTabs();
   updateDateDisplay();
   populateFoodSelect();
@@ -2165,6 +2482,22 @@ document.addEventListener("DOMContentLoaded", () => {
   renderShoppingList();
   renderRecipes();
   renderWorkout();
+
+  // Troca de Acesso / Perfis Separados
+  const btnOpenProfiles = document.getElementById("btn-open-profile-switcher");
+  if (btnOpenProfiles) btnOpenProfiles.addEventListener("click", openProfileSwitcherModal);
+
+  document.querySelectorAll("[data-switch-profile]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      switchAppProfile(btn.getAttribute("data-switch-profile"));
+    });
+  });
+
+  const btnSaveNames = document.getElementById("btn-save-profile-names");
+  if (btnSaveNames) btnSaveNames.addEventListener("click", handleSaveProfileNames);
+
+  const btnCopyHerLink = document.getElementById("btn-copy-her-link");
+  if (btnCopyHerLink) btnCopyHerLink.addEventListener("click", handleCopyHerDirectLink);
 
   // Navegação de Dias
   document.getElementById("btn-prev-day").addEventListener("click", () => changeDate(-1));
@@ -2222,10 +2555,10 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-save-new-recipe").addEventListener("click", handleSaveNewRecipe);
   document.getElementById("btn-confirm-launch-recipe").addEventListener("click", handleConfirmLaunchRecipe);
 
-  // Aba 5: Treinos (Seletor, Reset e Mini Timer de Descanso)
-  document.querySelectorAll(".workout-pill-btn[data-workout]").forEach(btn => {
+  // Aba 5: Treinos (Seletor de Perfil de Treino, Reset e Mini Timer de Descanso)
+  document.querySelectorAll(".workout-profile-pill[data-workout-profile]").forEach(btn => {
     btn.addEventListener("click", () => {
-      selectWorkout(btn.getAttribute("data-workout"));
+      selectWorkoutProfile(btn.getAttribute("data-workout-profile"));
     });
   });
 

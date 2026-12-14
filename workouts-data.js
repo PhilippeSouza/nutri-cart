@@ -247,3 +247,206 @@ const INITIAL_WORKOUTS = [
     ]
   }
 ];
+
+// ==========================================================================
+// FICHA DE TREINO DELA — AB 2x (4x/semana: A1, B, A2)
+// ==========================================================================
+const INITIAL_WORKOUTS_HER = [
+  {
+    id: "A1",
+    titulo: "Treino A1",
+    dias: "Segunda",
+    grupo: "Pernas e Glúteos (Quadríceps)",
+    icone: "🦵",
+    exercicios: [
+      {
+        id: "her_a1_1",
+        numero: 1,
+        nome: "Leg Press 45° (ou Horizontal)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Lombar e quadril sempre colados no banco; não trave totalmente os joelhos no topo.",
+        videoId: "lHZUF_s3q9c",
+        backupVideoId: "ptbCZAaF3S0"
+      },
+      {
+        id: "her_a1_2",
+        numero: 2,
+        nome: "Cadeira Extensora",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Alinhe o joelho com o eixo de rotação da máquina e segure firme nas alças laterais.",
+        videoId: "tcdgal1epsI",
+        backupVideoId: null
+      },
+      {
+        id: "her_a1_3",
+        numero: 3,
+        nome: "Cadeira Abdutora",
+        series: 3,
+        reps: "3x 15 reps",
+        dica: "Costas bem apoiadas no encosto; abra as pernas sem dar trancos e segure a volta devagar.",
+        videoId: "S9OtoSJdMWo",
+        backupVideoId: null
+      },
+      {
+        id: "her_a1_4",
+        numero: 4,
+        nome: "Cadeira Flexora",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Trave bem a almofada sobre as coxas e puxe o rolo para trás controlando a subida.",
+        videoId: "4LbXoG1tvNE",
+        backupVideoId: null
+      },
+      {
+        id: "her_a1_5",
+        numero: 5,
+        nome: "Panturrilha Sentado na Máquina (ou Leg Press)",
+        series: 3,
+        reps: "3x 15 reps",
+        dica: "Alongue bem o calcanhar para baixo e suba na ponta dos pés segurando 1 segundo no topo.",
+        videoId: "MC3J4R8aigs",
+        backupVideoId: "Ua7jx6wKyMw"
+      }
+    ]
+  },
+  {
+    id: "B",
+    titulo: "Treino B",
+    dias: "Terça e Sexta",
+    grupo: "Superiores Completos + Abdômen",
+    icone: "💪",
+    exercicios: [
+      {
+        id: "her_b_1",
+        numero: 1,
+        nome: "Puxada Alta na Polia (Pulley Frente)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Coxas bem presas na almofada, peito estufado e puxe a barra até a altura do queixo/clavícula.",
+        videoId: "4-PsgYmkDsM",
+        backupVideoId: "QuNSF_05Gps"
+      },
+      {
+        id: "her_b_2",
+        numero: 2,
+        nome: "Supino Reto na Máquina (Chest Press)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Ajuste o banco para a pegada ficar alinhada com o meio do peito; empurre sem desencostar os ombros.",
+        videoId: "M4Iagnqx4cg",
+        backupVideoId: "bKSvckCwvh4"
+      },
+      {
+        id: "her_b_3",
+        numero: 3,
+        nome: "Remada Baixa Sentada (com Triângulo)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Coluna reta sem balançar o tronco; puxe o triângulo em direção ao umbigo apertando as costas.",
+        videoId: "3kqjkP7kqVM",
+        backupVideoId: "fZzybnfRhqA"
+      },
+      {
+        id: "her_b_4",
+        numero: 4,
+        nome: "Desenvolvimento de Ombros na Máquina",
+        series: 3,
+        reps: "3x 12 reps",
+        dica: "Pegadores começam na altura das orelhas; empurre para cima mantendo a lombar apoiada.",
+        videoId: "kTmKo6dSYCM",
+        backupVideoId: "Xd5bgkvYdfk"
+      },
+      {
+        id: "her_b_5",
+        numero: 5,
+        nome: "Tríceps na Polia (Corda ou Barra Reta)",
+        series: 3,
+        reps: "3x 12 reps",
+        dica: "Cotovelos colados na lateral do corpo sem mexer para frente ou para trás; mova só o antebraço.",
+        videoId: "jsntw4tVAgQ",
+        backupVideoId: "Xowd3iqdBS0"
+      },
+      {
+        id: "her_b_6",
+        numero: 6,
+        nome: "Rosca Bíceps na Polia Baixa (ou Máquina)",
+        series: 3,
+        reps: "3x 12 reps",
+        dica: "Cole os cotovelos na lateral do corpo e suba apenas o antebraço controlando a descida.",
+        videoId: "4-9Kh81ephA",
+        backupVideoId: null
+      },
+      {
+        id: "her_b_7",
+        numero: 7,
+        nome: "Abdominal na Máquina (Crunch)",
+        series: 3,
+        reps: "3x 15 reps",
+        dica: "Enrole o tronco fazendo força no abdômen sem puxar o peso com os braços ou pescoço.",
+        videoId: "f783163as1M",
+        backupVideoId: null
+      }
+    ]
+  },
+  {
+    id: "A2",
+    titulo: "Treino A2",
+    dias: "Quinta",
+    grupo: "Pernas e Glúteos (Posterior e Glúteos)",
+    icone: "🍑",
+    exercicios: [
+      {
+        id: "her_a2_1",
+        numero: 1,
+        nome: "Elevação Pélvica na Máquina (ou Banco)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Pés na largura dos ombros, queixo levemente apontado para o peito e contraia forte o glúteo no topo por 1 segundo.",
+        videoId: "HKWHOmZVxkA",
+        backupVideoId: "btWqWMBlwlc"
+      },
+      {
+        id: "her_a2_2",
+        numero: 2,
+        nome: "Mesa Flexora (ou Cadeira Flexora)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Quadril colado no banco durante toda a subida e descida controlada.",
+        videoId: "2-ULaRrQa7c",
+        backupVideoId: "bA5gbGtltFs"
+      },
+      {
+        id: "her_a2_3",
+        numero: 3,
+        nome: "Leg Press 45° (Pés mais altos na plataforma)",
+        series: 3,
+        reps: "3x 12-15 reps",
+        dica: "Pés posicionados mais acima na plataforma para direcionar o trabalho para glúteos e posterior.",
+        videoId: "ptbCZAaF3S0",
+        backupVideoId: "lHZUF_s3q9c"
+      },
+      {
+        id: "her_a2_4",
+        numero: 4,
+        nome: "Glúteo na Polia Baixa (Coice) ou Máquina de Glúteo",
+        series: 3,
+        reps: "3x 12-15 reps cada perna",
+        dica: "Tronco firme e levemente inclinado; estenda a perna para trás sem curvar a lombar.",
+        videoId: "xGM6YEIXlJU",
+        backupVideoId: "ToE6yT5pHZ0"
+      },
+      {
+        id: "her_a2_5",
+        numero: 5,
+        nome: "Cadeira Adutora",
+        series: 3,
+        reps: "3x 15 reps",
+        dica: "Feche as pernas controlando o movimento e evite abrir além do limite confortável da virilha.",
+        videoId: "Wf602gn_9zU",
+        backupVideoId: "C3tldrEVnjI"
+      }
+    ]
+  }
+];
