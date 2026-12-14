@@ -83,6 +83,12 @@
           </div>
         </div>
       </div>
+
+      <!-- Resumo Corporal Compacto (clicável para abrir a aba Perfil) -->
+      <button type="button" class="dashboard-body-strip" id="btn-dashboard-body-strip" title="Abrir medidas e histórico de peso">
+        <span id="dashboard-body-summary">📏 Configurar altura e peso inicial</span>
+        <span class="dashboard-body-arrow">Perfil →</span>
+      </button>
     </div>
   </section>
 
@@ -356,6 +362,115 @@
       </div>
     </section>
 
+    <!-- ABA 6: PERFIL & MEDIDAS (ALTURA, PESO INICIAL, PESO ATUAL & EVOLUÇÃO) -->
+    <section class="tab-pane" id="tab-perfil">
+      <!-- Card Resumo Corporal -->
+      <div class="section-card">
+        <div class="section-card-title">
+          <span id="body-profile-title">📏 Meu Perfil Corporal</span>
+          <span class="bmi-badge" id="body-bmi-badge" style="display: none;">IMC --</span>
+        </div>
+
+        <div class="body-stats-grid">
+          <div class="body-stat-box">
+            <div class="body-stat-label">Altura</div>
+            <div class="body-stat-value" id="stat-height">--</div>
+          </div>
+          <div class="body-stat-box">
+            <div class="body-stat-label">Peso Inicial</div>
+            <div class="body-stat-value" id="stat-start-weight">--</div>
+          </div>
+          <div class="body-stat-box highlight-current">
+            <div class="body-stat-label">Peso Atual</div>
+            <div class="body-stat-value" id="stat-current-weight">--</div>
+          </div>
+          <div class="body-stat-box">
+            <div class="body-stat-label">Evolução</div>
+            <div class="body-stat-value" id="stat-weight-diff">--</div>
+          </div>
+        </div>
+
+        <div class="body-goal-bar-wrap" id="body-goal-bar-wrap" style="display: none;">
+          <div class="workout-progress-top" style="margin-bottom: 4px;">
+            <span class="workout-progress-label" id="body-goal-label">Meta de peso</span>
+            <span class="workout-progress-count" id="body-goal-remaining">--</span>
+          </div>
+          <div class="progress-bar-bg" style="margin: 0;">
+            <div class="progress-bar-fill fill-prot" id="body-goal-progress-bar" style="width: 0%;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card: Registrar Nova Pesagem -->
+      <div class="section-card scale-card">
+        <div class="section-card-title">
+          <span>⚖️ Atualizar Peso / Nova Pesagem</span>
+        </div>
+
+        <div class="body-form-row">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="input-weighin-weight">Peso Atual (kg):</label>
+            <input type="number" id="input-weighin-weight" class="form-input" inputmode="decimal" placeholder="Ex: 78.5" min="20" max="350" step="0.1">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="input-weighin-date">Data:</label>
+            <input type="date" id="input-weighin-date" class="form-input">
+          </div>
+        </div>
+
+        <div class="form-group" style="margin-top: 10px;">
+          <label class="form-label" for="input-weighin-note">Observação (opcional):</label>
+          <input type="text" id="input-weighin-note" class="form-input" placeholder="Ex: Em jejum, início do mês..." maxlength="60">
+        </div>
+
+        <button type="button" class="btn-primary" id="btn-save-weighin">
+          <span>⚖️</span> Salvar Nova Pesagem
+        </button>
+      </div>
+
+      <!-- Card: Dados Base (Altura, Peso Inicial, Peso Meta) -->
+      <div class="section-card">
+        <div class="section-card-title">
+          <span>📝 Medidas Iniciais & Meta</span>
+        </div>
+
+        <div class="body-base-grid">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="input-body-height">Altura (cm):</label>
+            <input type="number" id="input-body-height" class="form-input" inputmode="numeric" placeholder="Ex: 175" min="100" max="250" step="1">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="input-body-start-weight">Peso Inicial (kg):</label>
+            <input type="number" id="input-body-start-weight" class="form-input" inputmode="decimal" placeholder="Ex: 82.0" min="20" max="350" step="0.1">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label class="form-label" for="input-body-goal-weight">Peso Meta (kg):</label>
+            <input type="number" id="input-body-goal-weight" class="form-input" inputmode="decimal" placeholder="Opcional" min="20" max="350" step="0.1">
+          </div>
+        </div>
+
+        <button type="button" class="btn-secondary" id="btn-save-body-base" style="width: 100%; justify-content: center; margin-top: 12px; padding: 10px;">
+          <span>💾</span> Salvar Altura e Peso Inicial
+        </button>
+      </div>
+
+      <!-- Card: Gráfico e Histórico de Evolução -->
+      <div class="section-card">
+        <div class="section-card-title">
+          <span>📈 Histórico de Evolução</span>
+          <span id="weight-history-count" style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);">0 registros</span>
+        </div>
+
+        <!-- Mini Gráfico SVG de Evolução -->
+        <div class="weight-chart-box" id="weight-chart-box" style="display: none;"></div>
+
+        <!-- Lista de Pesagens -->
+        <div class="log-list" id="weight-history-list">
+          <!-- Populado dinamicamente -->
+        </div>
+      </div>
+    </section>
+
   </main>
 
   <!-- BARRA INFERIOR FIXA DE NAVEGAÇÃO MOBILE (ESTILO APP NATIVO) -->
@@ -379,6 +494,10 @@
     <button class="nav-tab-btn" data-tab="tab-treinos">
       <span class="nav-tab-icon">🏋️</span>
       <span class="nav-tab-label">Treinos</span>
+    </button>
+    <button class="nav-tab-btn" data-tab="tab-perfil">
+      <span class="nav-tab-icon">📏</span>
+      <span class="nav-tab-label">Perfil</span>
     </button>
   </nav>
 

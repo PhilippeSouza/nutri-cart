@@ -69,7 +69,13 @@ function getDefaultStateForProfile(profileId = currentProfile) {
     manualShoppingItems: [],
     shoppingChecked: {},
     shoppingCustomBuyQty: {},
-    recipes: getProfileBaseRecipes(profileId)
+    recipes: getProfileBaseRecipes(profileId),
+    bodyProfile: {
+      heightCm: null,
+      startWeight: null,
+      goalWeight: null,
+      weightHistory: []
+    }
   };
   if (profileId === "her") {
     base.herPantryCleanV2 = true;
@@ -325,7 +331,13 @@ function loadState() {
         manualShoppingItems: Array.isArray(parsed.manualShoppingItems) ? parsed.manualShoppingItems : [],
         shoppingChecked: isHerNeedsClean ? {} : (parsed.shoppingChecked || {}),
         shoppingCustomBuyQty: isHerNeedsClean ? {} : (parsed.shoppingCustomBuyQty || {}),
-        recipes: Array.isArray(parsed.recipes) ? parsed.recipes : getProfileBaseRecipes(currentProfile)
+        recipes: Array.isArray(parsed.recipes) ? parsed.recipes : getProfileBaseRecipes(currentProfile),
+        bodyProfile: {
+          heightCm: parsed.bodyProfile?.heightCm ?? null,
+          startWeight: parsed.bodyProfile?.startWeight ?? null,
+          goalWeight: parsed.bodyProfile?.goalWeight ?? null,
+          weightHistory: Array.isArray(parsed.bodyProfile?.weightHistory) ? parsed.bodyProfile.weightHistory : []
+        }
       };
 
       if (currentProfile === "her") {
@@ -428,6 +440,7 @@ function switchAppProfile(profileId) {
   renderShoppingList();
   renderRecipes();
   renderWorkout();
+  renderBodyProfile();
 
   closeModal("modal-profiles");
 }
@@ -2464,7 +2477,13 @@ function handleImportJSON(event) {
           manualShoppingItems: Array.isArray(imported.manualShoppingItems) ? imported.manualShoppingItems : [],
           shoppingChecked: imported.shoppingChecked || {},
           shoppingCustomBuyQty: imported.shoppingCustomBuyQty || {},
-          recipes: Array.isArray(imported.recipes) ? imported.recipes : getProfileBaseRecipes(currentProfile)
+          recipes: Array.isArray(imported.recipes) ? imported.recipes : getProfileBaseRecipes(currentProfile),
+          bodyProfile: {
+            heightCm: imported.bodyProfile?.heightCm ?? null,
+            startWeight: imported.bodyProfile?.startWeight ?? null,
+            goalWeight: imported.bodyProfile?.goalWeight ?? null,
+            weightHistory: Array.isArray(imported.bodyProfile?.weightHistory) ? imported.bodyProfile.weightHistory : []
+          }
         };
 
         if (imported.workoutProgress) {
@@ -2487,6 +2506,7 @@ function handleImportJSON(event) {
         renderShoppingList();
         renderRecipes();
         renderWorkout();
+        renderBodyProfile();
         closeModal("modal-backup");
         alert("Backup restaurado com sucesso!");
       }
@@ -2512,10 +2532,402 @@ function resetAllData() {
     renderShoppingList();
     renderRecipes();
     renderWorkout();
+    renderBodyProfile();
     closeModal("modal-backup");
     alert(`"${activeName}" restaurado para as configurações de fábrica.`);
   }
 }
+
+// ==========================================================================
+// ABA 6: PERFIL CORPORAL (ALTURA, PESO INICIAL, PESO ATUAL & EVOLUÇÃO)
+// ==========================================================================
+
+function ensureBodyProfile() {
+  if (!appState.bodyProfile || typeof appState.bodyProfile !== "object") {
+    appState.bodyProfile = {
+      heightCm: null,
+      startWeight: null,
+      goalWeight: null,
+      weightHistory: []
+    };
+  }
+  if (!Array.isArray(appState.bodyProfile.weightHistory)) {
+    appState.bodyProfile.weightHistory = [];
+  }
+  return appState.bodyProfile;
+}
+
+function getSortedWeightHistoryAsc() {
+  const bp = ensureBodyProfile();
+  return [...bp.weightHistory].sort((a, b) => {
+    const cmp = String(a.date).localeCompare(String(b.date));
+    if (cmp !== 0) return cmp;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  });
+}
+
+function getLatestBodyWeight() {
+  const bp = ensureBodyProfile();
+  const sorted = getSortedWeightHistoryAsc();
+  if (sorted.length > 0) {
+    return Number(sorted[sorted.length - 1].weight);
+  }
+  if (typeof bp.startWeight === "number" && bp.startWeight > 0) {
+    return bp.startWeight;
+  }
+  return null;
+}
+
+function formatBRDateFull(dateStr) {
+  if (!dateStr || !dateStr.includes("-")) return dateStr || "";
+  const [y, m, d] = dateStr.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function formatWeightKg(val) {
+  return `${Number(val).toFixed(1).replace(".", ",")} kg`;
+}
+
+function getBmiClassification(bmi) {
+  if (bmi < 18.5) return { label: "Abaixo", cls: "bmi-warn" };
+  if (bmi < 25) return { label: "Normal", cls: "bmi-ok" };
+  if (bmi < 30) return { label: "Sobrepeso", cls: "bmi-warn" };
+  return { label: "Obesidade", cls: "bmi-alert" };
+}
+
+function updateDashboardBodySummary() {
+  const summaryEl = document.getElementById("dashboard-body-summary");
+  if (!summaryEl) return;
+
+  const bp = ensureBodyProfile();
+  const currentW = getLatestBodyWeight();
+  const hasHeight = typeof bp.heightCm === "number" && bp.heightCm > 0;
+  const hasWeight = typeof currentW === "number" && currentW > 0;
+
+  if (!hasHeight && !hasWeight) {
+    summaryEl.textContent = "📏 Configurar altura e peso inicial";
+    return;
+  }
+
+  const parts = [];
+  if (hasHeight) {
+    parts.push(`📏 ${(bp.heightCm / 100).toFixed(2).replace(".", ",")} m`);
+  }
+  if (hasWeight) {
+    let weightPart = `⚖️ ${formatWeightKg(currentW)}`;
+    if (typeof bp.startWeight === "number" && bp.startWeight > 0) {
+      const diff = Number((currentW - bp.startWeight).toFixed(1));
+      if (diff !== 0) {
+        const sign = diff > 0 ? "+" : "";
+        weightPart += ` (${sign}${diff.toFixed(1).replace(".", ",")} kg)`;
+      }
+    }
+    parts.push(weightPart);
+  }
+
+  summaryEl.textContent = parts.join(" · ");
+}
+
+function renderWeightChart(sortedAsc) {
+  const box = document.getElementById("weight-chart-box");
+  if (!box) return;
+
+  if (!sortedAsc || sortedAsc.length < 2) {
+    box.style.display = "none";
+    box.innerHTML = "";
+    return;
+  }
+
+  // Mostra até os últimos 12 registros para manter o gráfico limpo no celular
+  const points = sortedAsc.slice(-12);
+  const weights = points.map(p => Number(p.weight));
+  const minW = Math.min(...weights);
+  const maxW = Math.max(...weights);
+  const padW = Math.max(0.5, (maxW - minW) * 0.25);
+  const yMin = minW - padW;
+  const yMax = maxW + padW;
+
+  const width = 320;
+  const height = 110;
+  const padL = 34;
+  const padR = 14;
+  const padT = 14;
+  const padB = 22;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const coords = points.map((p, idx) => {
+    const x = padL + (points.length === 1 ? plotW / 2 : (idx / (points.length - 1)) * plotW);
+    const ratio = (Number(p.weight) - yMin) / (yMax - yMin || 1);
+    const y = padT + (1 - ratio) * plotH;
+    return { x, y, weight: Number(p.weight), date: p.date };
+  });
+
+  const linePoints = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(" ");
+  const areaPoints = `${padL},${padT + plotH} ${linePoints} ${coords[coords.length - 1].x.toFixed(1)},${padT + plotH}`;
+  const accentStroke = currentProfile === "her" ? "#ec4899" : "#10b981";
+  const accentFill = currentProfile === "her" ? "rgba(236, 72, 153, 0.16)" : "rgba(16, 185, 129, 0.16)";
+
+  const firstDateLabel = points[0].date.slice(5).split("-").reverse().join("/");
+  const lastDateLabel = points[points.length - 1].date.slice(5).split("-").reverse().join("/");
+
+  box.style.display = "block";
+  box.innerHTML = `
+    <svg class="weight-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="none">
+      <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="#243048" stroke-dasharray="3,3" stroke-width="1"/>
+      <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="#243048" stroke-width="1"/>
+      <text x="${padL - 4}" y="${padT + 4}" fill="#94a3b8" font-size="9" text-anchor="end">${maxW.toFixed(1)}</text>
+      <text x="${padL - 4}" y="${padT + plotH + 3}" fill="#94a3b8" font-size="9" text-anchor="end">${minW.toFixed(1)}</text>
+      <polygon points="${areaPoints}" fill="${accentFill}" />
+      <polyline points="${linePoints}" fill="none" stroke="${accentStroke}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+      ${coords.map(c => `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="3.5" fill="${accentStroke}" stroke="#0b0f19" stroke-width="1.5" />`).join("")}
+      <text x="${padL}" y="${height - 4}" fill="#64748b" font-size="9" text-anchor="start">${firstDateLabel}</text>
+      <text x="${width - padR}" y="${height - 4}" fill="#64748b" font-size="9" text-anchor="end">${lastDateLabel}</text>
+    </svg>
+  `;
+}
+
+function renderBodyProfile() {
+  const bp = ensureBodyProfile();
+  updateDashboardBodySummary();
+
+  const titleEl = document.getElementById("body-profile-title");
+  if (titleEl) {
+    const pName = profileMeta.names[currentProfile] || PROFILE_CONFIGS[currentProfile].defaultName;
+    titleEl.textContent = `📏 Medidas — ${pName}`;
+  }
+
+  const currentW = getLatestBodyWeight();
+
+  const statHeight = document.getElementById("stat-height");
+  const statStart = document.getElementById("stat-start-weight");
+  const statCurrent = document.getElementById("stat-current-weight");
+  const statDiff = document.getElementById("stat-weight-diff");
+
+  if (statHeight) {
+    statHeight.textContent = bp.heightCm ? `${(bp.heightCm / 100).toFixed(2).replace(".", ",")} m` : "--";
+  }
+  if (statStart) {
+    statStart.textContent = bp.startWeight ? formatWeightKg(bp.startWeight) : "--";
+  }
+  if (statCurrent) {
+    statCurrent.textContent = currentW ? formatWeightKg(currentW) : "--";
+  }
+  if (statDiff) {
+    if (bp.startWeight && currentW) {
+      const diff = Number((currentW - bp.startWeight).toFixed(1));
+      const sign = diff > 0 ? "+" : "";
+      statDiff.textContent = `${sign}${diff.toFixed(1).replace(".", ",")} kg`;
+      statDiff.style.color = diff < 0 ? "var(--accent-prot)" : (diff > 0 ? "var(--accent-kcal)" : "var(--text-main)");
+    } else {
+      statDiff.textContent = "--";
+      statDiff.style.color = "var(--text-main)";
+    }
+  }
+
+  // IMC
+  const bmiBadge = document.getElementById("body-bmi-badge");
+  if (bmiBadge) {
+    if (bp.heightCm && currentW) {
+      const hM = bp.heightCm / 100;
+      const bmi = currentW / (hM * hM);
+      const info = getBmiClassification(bmi);
+      bmiBadge.style.display = "inline-block";
+      bmiBadge.className = `bmi-badge ${info.cls}`;
+      bmiBadge.textContent = `IMC ${bmi.toFixed(1).replace(".", ",")} · ${info.label}`;
+    } else {
+      bmiBadge.style.display = "none";
+    }
+  }
+
+  // Barra de Meta de Peso
+  const goalWrap = document.getElementById("body-goal-bar-wrap");
+  if (goalWrap) {
+    if (bp.goalWeight && currentW && bp.startWeight && bp.startWeight !== bp.goalWeight) {
+      goalWrap.style.display = "block";
+      const totalToChange = Math.abs(bp.goalWeight - bp.startWeight);
+      const losing = bp.goalWeight < bp.startWeight;
+      const progressDone = losing ? (bp.startWeight - currentW) : (currentW - bp.startWeight);
+      const pct = Math.min(100, Math.max(0, Math.round((progressDone / totalToChange) * 100)));
+      const remaining = Number(Math.abs(currentW - bp.goalWeight).toFixed(1));
+      const reached = losing ? currentW <= bp.goalWeight : currentW >= bp.goalWeight;
+
+      document.getElementById("body-goal-label").textContent = `Meta: ${formatWeightKg(bp.goalWeight)}`;
+      document.getElementById("body-goal-remaining").textContent = reached
+        ? "🎉 Meta atingida!"
+        : `Faltam ${remaining.toFixed(1).replace(".", ",")} kg (${pct}%)`;
+      document.getElementById("body-goal-progress-bar").style.width = `${reached ? 100 : pct}%`;
+    } else if (bp.goalWeight && currentW) {
+      goalWrap.style.display = "block";
+      const remaining = Number(Math.abs(currentW - bp.goalWeight).toFixed(1));
+      document.getElementById("body-goal-label").textContent = `Meta: ${formatWeightKg(bp.goalWeight)}`;
+      document.getElementById("body-goal-remaining").textContent = remaining === 0
+        ? "🎉 Meta atingida!"
+        : `Diferença: ${remaining.toFixed(1).replace(".", ",")} kg`;
+      document.getElementById("body-goal-progress-bar").style.width = remaining === 0 ? "100%" : "0%";
+    } else {
+      goalWrap.style.display = "none";
+    }
+  }
+
+  // Preenche inputs de medidas base
+  const inH = document.getElementById("input-body-height");
+  const inSW = document.getElementById("input-body-start-weight");
+  const inGW = document.getElementById("input-body-goal-weight");
+  const inDate = document.getElementById("input-weighin-date");
+
+  if (inH && document.activeElement !== inH) inH.value = bp.heightCm ?? "";
+  if (inSW && document.activeElement !== inSW) inSW.value = bp.startWeight ?? "";
+  if (inGW && document.activeElement !== inGW) inGW.value = bp.goalWeight ?? "";
+  if (inDate && !inDate.value) inDate.value = getTodayDateString();
+
+  // Histórico de pesagens + Gráfico
+  const sortedAsc = getSortedWeightHistoryAsc();
+  renderWeightChart(sortedAsc);
+
+  const countEl = document.getElementById("weight-history-count");
+  if (countEl) {
+    countEl.textContent = `${sortedAsc.length} ${sortedAsc.length === 1 ? "registro" : "registros"}`;
+  }
+
+  const listEl = document.getElementById("weight-history-list");
+  if (!listEl) return;
+
+  if (sortedAsc.length === 0) {
+    listEl.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-state-icon">📈</div>
+        <p>Nenhuma pesagem registrada ainda.</p>
+        <p style="font-size: 0.8rem; margin-top: 4px;">Salve sua altura, peso inicial e acompanhe sua evolução por aqui!</p>
+      </div>
+    `;
+    return;
+  }
+
+  // Monta variação em relação ao registro imediatamente anterior
+  const enriched = sortedAsc.map((entry, idx) => {
+    let delta = null;
+    if (idx > 0) {
+      delta = Number((Number(entry.weight) - Number(sortedAsc[idx - 1].weight)).toFixed(1));
+    }
+    return { ...entry, delta };
+  }).reverse(); // Mais recente primeiro
+
+  listEl.innerHTML = enriched.map(entry => {
+    let diffHtml = "";
+    if (entry.delta !== null) {
+      const cls = entry.delta < 0 ? "diff-down" : (entry.delta > 0 ? "diff-up" : "diff-flat");
+      const sign = entry.delta > 0 ? "+" : "";
+      diffHtml = `<span class="weight-diff-pill ${cls}">${sign}${entry.delta.toFixed(1).replace(".", ",")} kg</span>`;
+    }
+
+    return `
+      <div class="log-item">
+        <div class="log-item-info">
+          <div class="log-item-name">
+            ⚖️ ${formatWeightKg(entry.weight)} ${diffHtml}
+          </div>
+          <div class="log-item-meta">
+            <span>📅 ${formatBRDateFull(entry.date)}</span>
+            ${entry.note ? `<span>📝 ${escapeHtml(entry.note)}</span>` : ""}
+          </div>
+        </div>
+        <div class="log-item-right">
+          <button class="btn-item-action btn-item-delete" onclick="removeWeightEntry('${entry.id}')" title="Excluir pesagem">✕</button>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
+function handleSaveBodyBase() {
+  const bp = ensureBodyProfile();
+  const hVal = parseFloat(document.getElementById("input-body-height").value);
+  const swVal = parseFloat(document.getElementById("input-body-start-weight").value);
+  const gwVal = parseFloat(document.getElementById("input-body-goal-weight").value);
+
+  if (!isNaN(hVal) && hVal > 0) {
+    if (hVal < 100 || hVal > 250) {
+      alert("Informe a altura em centímetros (ex: 165 ou 178).");
+      return;
+    }
+    bp.heightCm = Math.round(hVal);
+  } else {
+    bp.heightCm = null;
+  }
+
+  if (!isNaN(swVal) && swVal > 0) {
+    bp.startWeight = Number(swVal.toFixed(1));
+    // Se ainda não existe histórico, registra automaticamente como primeira pesagem
+    if (bp.weightHistory.length === 0) {
+      bp.weightHistory.push({
+        id: "w_" + Date.now(),
+        date: getTodayDateString(),
+        weight: bp.startWeight,
+        note: "Peso inicial",
+        createdAt: Date.now()
+      });
+    }
+  } else {
+    bp.startWeight = null;
+  }
+
+  bp.goalWeight = (!isNaN(gwVal) && gwVal > 0) ? Number(gwVal.toFixed(1)) : null;
+
+  if (navigator.vibrate) navigator.vibrate(12);
+  saveState();
+  renderBodyProfile();
+  alert("✅ Medidas iniciais salvas com sucesso!");
+}
+
+function handleSaveWeighIn() {
+  const bp = ensureBodyProfile();
+  const wInput = document.getElementById("input-weighin-weight");
+  const dInput = document.getElementById("input-weighin-date");
+  const nInput = document.getElementById("input-weighin-note");
+
+  const weight = parseFloat(wInput.value);
+  const date = (dInput.value || "").trim() || getTodayDateString();
+  const note = (nInput.value || "").trim();
+
+  if (isNaN(weight) || weight < 20 || weight > 350) {
+    alert("Informe um peso válido em kg (ex: 78.5).");
+    wInput.focus();
+    return;
+  }
+
+  const roundedWeight = Number(weight.toFixed(1));
+
+  // Se ainda não há peso inicial definido, define automaticamente com esta primeira pesagem
+  if (!bp.startWeight) {
+    bp.startWeight = roundedWeight;
+  }
+
+  bp.weightHistory.push({
+    id: "w_" + Date.now() + "_" + Math.random().toString(36).substr(2, 4),
+    date: date,
+    weight: roundedWeight,
+    note: note,
+    createdAt: Date.now()
+  });
+
+  if (navigator.vibrate) navigator.vibrate(15);
+  saveState();
+
+  wInput.value = "";
+  nInput.value = "";
+  dInput.value = getTodayDateString();
+  renderBodyProfile();
+}
+
+window.removeWeightEntry = function(entryId) {
+  const bp = ensureBodyProfile();
+  if (confirm("Deseja remover esta pesagem do histórico?")) {
+    bp.weightHistory = bp.weightHistory.filter(e => e.id !== entryId);
+    saveState();
+    renderBodyProfile();
+  }
+};
 
 // ==========================================================================
 // MODAIS & NAVEGAÇÃO ENTRE ABAS
@@ -2531,32 +2943,37 @@ function closeModal(modalId) {
   if (modal) modal.classList.remove("active");
 }
 
+function activateTab(targetId) {
+  const tabButtons = document.querySelectorAll(".nav-tab-btn");
+  tabButtons.forEach(b => {
+    b.classList.toggle("active", b.getAttribute("data-tab") === targetId);
+  });
+
+  document.querySelectorAll(".tab-pane").forEach(pane => {
+    pane.classList.remove("active");
+  });
+
+  const targetPane = document.getElementById(targetId);
+  if (targetPane) {
+    targetPane.classList.add("active");
+    if (targetId === "tab-diario") {
+      renderMeals();
+      updateDashboard();
+    }
+    if (targetId === "tab-despensa") renderPantry();
+    if (targetId === "tab-compras") renderShoppingList();
+    if (targetId === "tab-receitas") renderRecipes();
+    if (targetId === "tab-treinos") renderWorkout();
+    if (targetId === "tab-perfil") renderBodyProfile();
+  }
+}
+
 function setupTabs() {
   const tabButtons = document.querySelectorAll(".nav-tab-btn");
   tabButtons.forEach(btn => {
     btn.addEventListener("click", () => {
       if (navigator.vibrate) navigator.vibrate(10);
-      const targetId = btn.getAttribute("data-tab");
-
-      tabButtons.forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-
-      document.querySelectorAll(".tab-pane").forEach(pane => {
-        pane.classList.remove("active");
-      });
-
-      const targetPane = document.getElementById(targetId);
-      if (targetPane) {
-        targetPane.classList.add("active");
-        if (targetId === "tab-diario") {
-          renderMeals();
-          updateDashboard();
-        }
-        if (targetId === "tab-despensa") renderPantry();
-        if (targetId === "tab-compras") renderShoppingList();
-        if (targetId === "tab-receitas") renderRecipes();
-        if (targetId === "tab-treinos") renderWorkout();
-      }
+      activateTab(btn.getAttribute("data-tab"));
     });
   });
 }
@@ -2589,6 +3006,23 @@ document.addEventListener("DOMContentLoaded", () => {
   renderShoppingList();
   renderRecipes();
   renderWorkout();
+  renderBodyProfile();
+
+  // Atalho corporal no card Metas de Hoje -> abre a aba Perfil
+  const btnDashBodyStrip = document.getElementById("btn-dashboard-body-strip");
+  if (btnDashBodyStrip) {
+    btnDashBodyStrip.addEventListener("click", () => {
+      if (navigator.vibrate) navigator.vibrate(10);
+      activateTab("tab-perfil");
+    });
+  }
+
+  // Aba 6: Perfil Corporal (Medidas Iniciais & Pesagens)
+  const btnSaveBodyBase = document.getElementById("btn-save-body-base");
+  if (btnSaveBodyBase) btnSaveBodyBase.addEventListener("click", handleSaveBodyBase);
+
+  const btnSaveWeighIn = document.getElementById("btn-save-weighin");
+  if (btnSaveWeighIn) btnSaveWeighIn.addEventListener("click", handleSaveWeighIn);
 
   // Troca de Acesso / Perfis Separados
   const btnOpenProfiles = document.getElementById("btn-open-profile-switcher");
