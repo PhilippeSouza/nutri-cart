@@ -61,7 +61,7 @@ function getProfileBaseRecipes(profileId = currentProfile) {
 
 function getDefaultStateForProfile(profileId = currentProfile) {
   const cfg = PROFILE_CONFIGS[profileId] || PROFILE_CONFIGS.me;
-  return {
+  const base = {
     goals: { ...cfg.defaultGoals },
     foods: getProfileBaseFoods(profileId),
     dailyLog: [],
@@ -71,6 +71,10 @@ function getDefaultStateForProfile(profileId = currentProfile) {
     shoppingCustomBuyQty: {},
     recipes: getProfileBaseRecipes(profileId)
   };
+  if (profileId === "her") {
+    base.herPantryCleanV2 = true;
+  }
+  return base;
 }
 
 function getActiveStorageKey() {
@@ -186,6 +190,18 @@ function getDefaultMinStock(food) {
 function syncPantryWithFoods() {
   if (!Array.isArray(appState.pantry)) appState.pantry = [];
 
+  // No Acesso Dela, a despensa começa 100% zerada e só contém o que ela adicionar manualmente
+  if (currentProfile === "her") {
+    appState.pantry.forEach(item => {
+      const food = appState.foods.find(f => f.id === item.foodId);
+      if (food) {
+        if (typeof item.minStock === "undefined") item.minStock = getDefaultMinStock(food);
+        if (typeof item.currentQty === "undefined") item.currentQty = item.minStock * 2;
+      }
+    });
+    return;
+  }
+
   appState.foods.forEach(food => {
     let item = appState.pantry.find(p => p.foodId === food.id);
     if (!item) {
@@ -291,16 +307,22 @@ function loadState() {
         meal: item.meal || "almoco"
       }));
 
+      const isHerNeedsClean = currentProfile === "her" && !parsed.herPantryCleanV2;
+
       appState = {
         goals: { ...defaults.goals, ...(parsed.goals || {}) },
         foods: mergedFoods,
         dailyLog: migratedLogs,
-        pantry: Array.isArray(parsed.pantry) ? parsed.pantry : [],
+        pantry: isHerNeedsClean ? [] : (Array.isArray(parsed.pantry) ? parsed.pantry : []),
         manualShoppingItems: Array.isArray(parsed.manualShoppingItems) ? parsed.manualShoppingItems : [],
-        shoppingChecked: parsed.shoppingChecked || {},
-        shoppingCustomBuyQty: parsed.shoppingCustomBuyQty || {},
+        shoppingChecked: isHerNeedsClean ? {} : (parsed.shoppingChecked || {}),
+        shoppingCustomBuyQty: isHerNeedsClean ? {} : (parsed.shoppingCustomBuyQty || {}),
         recipes: Array.isArray(parsed.recipes) ? parsed.recipes : getProfileBaseRecipes(currentProfile)
       };
+
+      if (currentProfile === "her") {
+        appState.herPantryCleanV2 = true;
+      }
     } else {
       appState = JSON.parse(JSON.stringify(defaults));
     }
@@ -960,11 +982,62 @@ function getPantryItemStatus(pItem) {
   return "tenho";
 }
 
+function populatePantryAddSelect() {
+  const addBox = document.getElementById("pantry-add-box");
+  const select = document.getElementById("pantry-add-food-select");
+  if (!addBox || !select) return;
+
+  if (currentProfile !== "her") {
+    addBox.style.display = "none";
+    return;
+  }
+
+  addBox.style.display = "block";
+  const available = appState.foods.filter(f => !appState.pantry.some(p => p.foodId === f.id));
+  if (available.length === 0) {
+    select.innerHTML = `<option value="">Todos os alimentos já estão na despensa</option>`;
+    return;
+  }
+
+  select.innerHTML = available.map(f => `<option value="${f.id}">${escapeHtml(f.nome)}</option>`).join("");
+}
+
+function handleAddFoodToPantry() {
+  const select = document.getElementById("pantry-add-food-select");
+  if (!select || !select.value) return;
+
+  const food = appState.foods.find(f => f.id === select.value);
+  if (!food) return;
+
+  if (appState.pantry.some(p => p.foodId === food.id)) return;
+
+  const min = getDefaultMinStock(food);
+  appState.pantry.unshift({
+    foodId: food.id,
+    currentQty: min * 2,
+    minStock: min,
+    manualStatus: "tenho"
+  });
+
+  saveState();
+  renderPantry();
+  renderShoppingList();
+}
+
+window.removeFromPantry = function(foodId) {
+  appState.pantry = appState.pantry.filter(p => p.foodId !== foodId);
+  delete appState.shoppingChecked["auto_" + foodId];
+  saveState();
+  renderPantry();
+  renderShoppingList();
+};
+
 function renderPantry() {
   const container = document.getElementById("pantry-items-list");
   if (!container) return;
 
   syncPantryWithFoods();
+  populatePantryAddSelect();
 
   const filteredPantry = appState.pantry.map(pItem => {
     const food = appState.foods.find(f => f.id === pItem.foodId);
@@ -987,23 +1060,39 @@ function renderPantry() {
 
   const summaryBadge = document.getElementById("pantry-summary-badge");
   if (summaryBadge) {
-    summaryBadge.innerHTML = `
-      <span style="color: ${countZerados > 0 ? 'var(--accent-danger)' : 'var(--text-muted)'}; font-weight: bold;">
-        ${countZerados} acabaram
-      </span> • 
-      <span style="color: ${countAcabando > 0 ? 'var(--accent-warning)' : 'var(--text-muted)'}; font-weight: bold;">
-        ${countAcabando} acabando
-      </span>
-    `;
+    if (appState.pantry.length === 0) {
+      summaryBadge.textContent = "0 itens";
+    } else {
+      summaryBadge.innerHTML = `
+        <span style="color: ${countZerados > 0 ? 'var(--accent-danger)' : 'var(--text-muted)'}; font-weight: bold;">
+          ${countZerados} acabaram
+        </span> • 
+        <span style="color: ${countAcabando > 0 ? 'var(--accent-warning)' : 'var(--text-muted)'}; font-weight: bold;">
+          ${countAcabando} acabando
+        </span>
+      `;
+    }
   }
 
   if (filteredPantry.length === 0) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">📦</div>
-        <p>Nenhum item na despensa encontrado.</p>
-      </div>
-    `;
+    if (currentProfile === "her" && appState.pantry.length === 0) {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">📦</div>
+          <p><strong>Sua despensa está zerada!</strong></p>
+          <p style="font-size: 0.8rem; margin-top: 6px;">
+            Adicione acima apenas os itens que você quiser controlar no estoque de casa. Para contar calorias, todos os alimentos padrão já estão disponíveis na aba Diário!
+          </p>
+        </div>
+      `;
+    } else {
+      container.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">📦</div>
+          <p>Nenhum item na despensa encontrado.</p>
+        </div>
+      `;
+    }
     return;
   }
 
@@ -1069,7 +1158,10 @@ function renderPantry() {
             <button class="btn-stock-step" onclick="stepPantryStock('${foodId}', -${stepVal})" title="Diminuir ${stepLabel}">-${stepLabel}</button>
             <button class="btn-stock-step" onclick="stepPantryStock('${foodId}', ${stepVal})" title="Aumentar ${stepLabel}">+${stepLabel}</button>
           </div>
-          <button class="btn-stock-quick" onclick="openEditPantryModal('${foodId}')">✏️ Editar Qtd</button>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <button class="btn-stock-quick" onclick="openEditPantryModal('${foodId}')">✏️ Editar Qtd</button>
+            ${currentProfile === "her" ? `<button class="btn-item-action btn-item-delete" onclick="removeFromPantry('${foodId}')" title="Remover da despensa">✕</button>` : ""}
+          </div>
         </div>
       </div>
     `;
@@ -1904,10 +1996,15 @@ function renderWorkout() {
   const selectorContainer = document.getElementById("workout-selector");
   if (!container) return;
 
-  // Atualiza pills do seletor de perfil de treino (Meu Treino vs Treino Dela)
-  document.querySelectorAll(".workout-profile-pill[data-workout-profile]").forEach(btn => {
-    btn.classList.toggle("active", btn.getAttribute("data-workout-profile") === activeWorkoutProfile);
-  });
+  // A aba Treinos segue diretamente o Acesso Geral selecionado
+  activeWorkoutProfile = currentProfile;
+
+  const headerTitleEl = document.getElementById("workout-header-title");
+  if (headerTitleEl) {
+    headerTitleEl.textContent = activeWorkoutProfile === "her"
+      ? "🏋️ Ficha de Treino (AB 2x)"
+      : "🏋️ Ficha de Treino (ABC+D)";
+  }
 
   const workoutsList = getWorkoutsList(activeWorkoutProfile);
   const workout = getCurrentWorkout(activeWorkoutProfile);
@@ -2275,7 +2372,9 @@ function handleSaveNewFood() {
   populateFoodSelect(newId);
   renderPantry();
   renderShoppingList();
-  alert(`Alimento "${name}" cadastrado e adicionado à despensa com sucesso!`);
+  alert(currentProfile === "her"
+    ? `Alimento "${name}" cadastrado na sua base de calorias com sucesso!`
+    : `Alimento "${name}" cadastrado e adicionado à despensa com sucesso!`);
 }
 
 // ==========================================================================
@@ -2529,6 +2628,8 @@ document.addEventListener("DOMContentLoaded", () => {
   // Aba 2: Despensa
   document.getElementById("pantry-search-input").addEventListener("input", filterPantry);
   document.getElementById("btn-save-edit-pantry").addEventListener("click", handleSaveEditPantry);
+  const btnAddToPantry = document.getElementById("btn-add-to-pantry");
+  if (btnAddToPantry) btnAddToPantry.addEventListener("click", handleAddFoodToPantry);
 
   // Aba 3: Compras
   document.getElementById("btn-add-manual-item").addEventListener("click", addManualShoppingItem);
@@ -2555,13 +2656,7 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("btn-save-new-recipe").addEventListener("click", handleSaveNewRecipe);
   document.getElementById("btn-confirm-launch-recipe").addEventListener("click", handleConfirmLaunchRecipe);
 
-  // Aba 5: Treinos (Seletor de Perfil de Treino, Reset e Mini Timer de Descanso)
-  document.querySelectorAll(".workout-profile-pill[data-workout-profile]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      selectWorkoutProfile(btn.getAttribute("data-workout-profile"));
-    });
-  });
-
+  // Aba 5: Treinos (Reset e Mini Timer de Descanso — segue o Acesso Geral)
   const btnResetWorkout = document.getElementById("btn-reset-workout");
   if (btnResetWorkout) btnResetWorkout.addEventListener("click", resetCurrentWorkout);
 

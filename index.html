@@ -216,6 +216,17 @@
           Controle 100% manual do que você tem em casa. Toque em <strong>Tenho</strong>, <strong>Acabando</strong> ou <strong>Acabou</strong> para enviar automaticamente para a Lista de Compras!
         </p>
 
+        <!-- Adição manual de item na despensa (exibido no Acesso Dela / itens não adicionados) -->
+        <div class="shopping-add-box" id="pantry-add-box" style="display: none;">
+          <label class="form-label" for="pantry-add-food-select">Adicionar Alimento na Despensa:</label>
+          <div style="display: flex; gap: 8px; align-items: center;">
+            <select id="pantry-add-food-select" class="form-select" style="flex: 1;"></select>
+            <button type="button" class="btn-primary" id="btn-add-to-pantry" style="width: auto; padding: 10px 14px; white-space: nowrap;">
+              <span>➕</span> Adicionar
+            </button>
+          </div>
+        </div>
+
         <!-- Barra de Busca na Despensa -->
         <div class="search-input-wrapper">
           <span class="search-input-icon">🔍</span>
@@ -298,24 +309,14 @@
 
     <!-- ABA 5: TREINOS (FICHA DE TREINO) -->
     <section class="tab-pane" id="tab-treinos">
-      <!-- Card Superior: Seletor de Perfil de Treino + Dias + Progresso -->
+      <!-- Card Superior: Dias do Treino + Progresso -->
       <div class="section-card workout-header-card">
         <div class="section-card-title" style="margin-bottom: 10px;">
-          <span>🏋️ Ficha de Treino</span>
+          <span id="workout-header-title">🏋️ Ficha de Treino</span>
           <button class="btn-danger-outline" id="btn-reset-workout" title="Zerar séries concluídas deste treino">🔄 Resetar Treino</button>
         </div>
 
-        <!-- Seletor de Perfil de Treino (Meu Treino vs Treino Dela) -->
-        <div class="workout-profile-switcher" id="workout-profile-switcher">
-          <button type="button" class="workout-profile-pill active" data-workout-profile="me">
-            <span>💪</span> Meu Treino (ABC+D)
-          </button>
-          <button type="button" class="workout-profile-pill" data-workout-profile="her">
-            <span>✨</span> Treino Dela (AB 2x)
-          </button>
-        </div>
-
-        <!-- Seletor de Treinos (populado dinamicamente: A/B/C/D ou A1/B/A2) -->
+        <!-- Seletor de Treinos (populado dinamicamente conforme o Acesso Geral: A/B/C/D ou A1/B/A2) -->
         <div class="workout-selector-grid" id="workout-selector">
           <!-- Gerado via JS -->
         </div>
