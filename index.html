@@ -26,9 +26,9 @@
       <span class="logo-title">NutriCart</span>
     </div>
     <div class="header-actions">
-      <button class="btn-profile-chip" id="btn-open-profile-switcher" title="Trocar Acesso / Perfil">
-        <span id="active-profile-icon">👤</span>
-        <span id="active-profile-name">Meu Acesso</span>
+      <button class="btn-profile-chip" id="btn-open-profile-switcher" title="Trocar Perfil">
+        <span id="active-profile-icon">👨</span>
+        <span id="active-profile-name">Perfil Homem</span>
         <span class="profile-chip-caret">▾</span>
       </button>
       <button class="btn-icon" id="btn-open-new-food" title="Cadastrar Novo Alimento">➕</button>
@@ -663,23 +663,23 @@
     </div>
   </div>
 
-  <!-- MODAL: SELECIONAR / TROCAR ACESSO (PERFIS SEPARADOS) -->
+  <!-- MODAL: SELECIONAR / TROCAR PERFIL (HOMEM / MULHER) -->
   <div class="modal-overlay" id="modal-profiles">
     <div class="modal-card">
       <div class="modal-header">
-        <h3 class="modal-title">👥 Escolher Acesso</h3>
+        <h3 class="modal-title">👥 Escolher Perfil</h3>
         <button class="modal-close" data-close="modal-profiles">&times;</button>
       </div>
       <div class="modal-body">
         <p style="color: var(--text-muted); font-size: 0.85rem; margin-bottom: 14px;">
-          Cada acesso possui dieta, metas, base de alimentos, receitas, despensa, lista de compras e ficha de treino 100% separados.
+          Cada perfil possui dieta, metas, base de alimentos, receitas, despensa, lista de compras e ficha de treino 100% separados.
         </p>
 
         <div class="profile-cards-list">
           <button type="button" class="profile-select-card" id="btn-select-profile-me" data-switch-profile="me">
-            <div class="profile-select-avatar avatar-me">👤</div>
+            <div class="profile-select-avatar avatar-me">👨</div>
             <div class="profile-select-info">
-              <div class="profile-select-title" id="profile-card-name-me">Meu Acesso</div>
+              <div class="profile-select-title" id="profile-card-name-me">Perfil Homem</div>
               <div class="profile-select-desc">Dieta própria · 11 Receitas base · Treino ABC+D</div>
             </div>
             <span class="profile-active-tag" id="profile-active-tag-me">Ativo</span>
@@ -688,7 +688,7 @@
           <button type="button" class="profile-select-card" id="btn-select-profile-her" data-switch-profile="her">
             <div class="profile-select-avatar avatar-her">👩</div>
             <div class="profile-select-info">
-              <div class="profile-select-title" id="profile-card-name-her">Acesso Dela</div>
+              <div class="profile-select-title" id="profile-card-name-her">Perfil Mulher</div>
               <div class="profile-select-desc">Base de alimentos padrão · Receitas livres · Treino AB 2x</div>
             </div>
             <span class="profile-active-tag tag-her" id="profile-active-tag-her">Ativo</span>
@@ -698,10 +698,10 @@
         <hr style="border-color: var(--border-color); margin: 16px 0;">
 
         <div class="form-group" style="margin-bottom: 10px;">
-          <label class="form-label">Personalizar Nomes dos Acessos (Opcional):</label>
+          <label class="form-label">Personalizar Nomes dos Perfis (Opcional):</label>
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-            <input type="text" id="input-profile-name-me" class="form-input" placeholder="Ex: Philippe" maxlength="18">
-            <input type="text" id="input-profile-name-her" class="form-input" placeholder="Ex: Nome Dela" maxlength="18">
+            <input type="text" id="input-profile-name-me" class="form-input" placeholder="Perfil Homem" maxlength="18">
+            <input type="text" id="input-profile-name-her" class="form-input" placeholder="Perfil Mulher" maxlength="18">
           </div>
           <button type="button" class="btn-secondary" id="btn-save-profile-names" style="width: 100%; justify-content: center; margin-top: 8px;">
             💾 Salvar Nomes
@@ -710,7 +710,7 @@
 
         <div class="profile-link-box">
           <div style="font-size: 0.78rem; color: var(--text-muted); margin-bottom: 6px;">
-            📱 <strong>Link direto para o celular dela</strong> (já abre no acesso dela):
+            📱 <strong>Link direto para o Perfil Mulher</strong> (já abre no acesso dela):
           </div>
           <div style="display: flex; gap: 6px;">
             <input type="text" id="input-her-direct-link" class="form-input" readonly style="font-size: 0.75rem !important; padding: 8px;">

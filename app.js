@@ -9,15 +9,15 @@ const PROFILE_CONFIGS = {
     id: "me",
     storageKey: "nutricart_data_v1",
     workoutStorageKey: "nutricart_workout_me_v1",
-    defaultName: "Meu Acesso",
-    icon: "👤",
+    defaultName: "Perfil Homem",
+    icon: "👨",
     defaultGoals: { calories: 1850, protein: 145 }
   },
   her: {
     id: "her",
     storageKey: "nutricart_data_her_v1",
     workoutStorageKey: "nutricart_workout_her_v1",
-    defaultName: "Acesso Dela",
+    defaultName: "Perfil Mulher",
     icon: "👩",
     defaultGoals: { calories: 1550, protein: 110 }
   }
@@ -33,8 +33,8 @@ const MEALS_CONFIG = [
 let profileMeta = {
   activeProfile: "me",
   names: {
-    me: "Meu Acesso",
-    her: "Acesso Dela"
+    me: "Perfil Homem",
+    her: "Perfil Mulher"
   }
 };
 
@@ -86,26 +86,34 @@ function loadProfileMeta() {
     const raw = localStorage.getItem(PROFILE_META_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
+      let nameMe = (parsed.names?.me || "").trim();
+      let nameHer = (parsed.names?.her || "").trim();
+
+      // Migra automaticamente os rótulos padrão antigos para Perfil Homem / Perfil Mulher
+      if (!nameMe || nameMe === "Meu Acesso") nameMe = "Perfil Homem";
+      if (!nameHer || nameHer === "Acesso Dela") nameHer = "Perfil Mulher";
+
       profileMeta = {
         activeProfile: parsed.activeProfile === "her" ? "her" : "me",
         names: {
-          me: (parsed.names?.me || "Meu Acesso").trim() || "Meu Acesso",
-          her: (parsed.names?.her || "Acesso Dela").trim() || "Acesso Dela"
+          me: nameMe,
+          her: nameHer
         }
       };
+      saveProfileMeta();
     }
   } catch (e) {
     console.error("Erro ao carregar metadados de perfil:", e);
   }
 
-  // Suporte a link direto via URL (?perfil=ela ou ?perfil=eu)
+  // Suporte a link direto via URL (?perfil=mulher ou ?perfil=homem, além de ?perfil=ela / ?perfil=eu)
   try {
     const params = new URLSearchParams(window.location.search);
     const paramPerfil = (params.get("perfil") || "").toLowerCase();
-    if (paramPerfil === "ela" || paramPerfil === "her") {
+    if (paramPerfil === "mulher" || paramPerfil === "ela" || paramPerfil === "her") {
       profileMeta.activeProfile = "her";
       saveProfileMeta();
-    } else if (paramPerfil === "eu" || paramPerfil === "me") {
+    } else if (paramPerfil === "homem" || paramPerfil === "eu" || paramPerfil === "me") {
       profileMeta.activeProfile = "me";
       saveProfileMeta();
     }
@@ -382,7 +390,7 @@ function openProfileSwitcherModal() {
   if (inHer) inHer.value = profileMeta.names.her;
   if (linkInput) {
     const baseUrl = window.location.origin + window.location.pathname;
-    linkInput.value = `${baseUrl}?perfil=ela`;
+    linkInput.value = `${baseUrl}?perfil=mulher`;
   }
   openModal("modal-profiles");
 }
@@ -428,14 +436,14 @@ function handleSaveProfileNames() {
   const inMe = document.getElementById("input-profile-name-me");
   const inHer = document.getElementById("input-profile-name-her");
 
-  const nameMe = (inMe?.value || "").trim() || "Meu Acesso";
-  const nameHer = (inHer?.value || "").trim() || "Acesso Dela";
+  const nameMe = (inMe?.value || "").trim() || "Perfil Homem";
+  const nameHer = (inHer?.value || "").trim() || "Perfil Mulher";
 
   profileMeta.names.me = nameMe;
   profileMeta.names.her = nameHer;
   saveProfileMeta();
   updateProfileUI();
-  alert("Nomes dos acessos atualizados!");
+  alert("Nomes dos perfis atualizados!");
 }
 
 function handleCopyHerDirectLink() {
